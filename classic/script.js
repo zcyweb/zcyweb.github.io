@@ -14,13 +14,14 @@
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
         <defs>
           <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#77a8ff"/>
-            <stop offset="100%" stop-color="#77f3c0"/>
+            <stop offset="0%" stop-color="#f8e7bb"/>
+            <stop offset="100%" stop-color="#c9a24e"/>
           </linearGradient>
         </defs>
-        <rect width="800" height="800" rx="80" fill="#0f1b2c"/>
-        <circle cx="400" cy="290" r="150" fill="url(#g)" opacity="0.92"/>
-        <text x="400" y="560" text-anchor="middle" fill="#f5f8ff" font-size="96" font-family="Arial, PingFang SC">谢谢参与</text>
+        <rect width="800" height="800" rx="80" fill="#101424"/>
+        <circle cx="400" cy="290" r="150" fill="none" stroke="url(#g)" stroke-width="10" opacity="0.85"/>
+        <circle cx="400" cy="290" r="118" fill="url(#g)" opacity="0.16"/>
+        <text x="400" y="560" text-anchor="middle" fill="#f0d49a" font-size="92" font-family="Songti SC, STSong, serif">谢谢参与</text>
       </svg>
     `);
 
@@ -33,8 +34,8 @@
 
   const DEFAULT_STATE = {
     settings: {
-      title: "幸运抽奖系统",
-      subtitle: "点击学校logo5次，进入后台管理！",
+      title: "学生自助抽奖",
+      subtitle: "选好奖项，点击开始，让幸运发生。",
       mode: "quantity",
       logo: DEFAULT_LOGO,
       background: DEFAULT_BACKGROUND,
@@ -213,6 +214,13 @@
     const merged = Object.assign(safe, input || {});
 
     merged.settings = Object.assign({}, safe.settings, input?.settings || {});
+
+    // 旧版默认文案升级为新版标题，用户自己改过的标题保持不动
+    if (merged.settings.title === "幸运抽奖系统" && merged.settings.subtitle === "点击学校logo5次，进入后台管理！") {
+      merged.settings.title = "学生自助抽奖";
+      merged.settings.subtitle = "选好奖项，点击开始，让幸运发生。";
+    }
+
     merged.prizes = Array.isArray(input?.prizes) && input.prizes.length
       ? input.prizes.map((item, index) => normalizePrize(item, index))
       : cloneData(DEFAULT_PRIZES);
@@ -1217,7 +1225,7 @@
   }
 
   function launchConfetti() {
-    const colors = ["#77a8ff", "#7cf3ba", "#ffd772", "#ff7c90", "#f5f8ff"];
+    const colors = ["#f0d49a", "#f8e7bb", "#c9a24e", "#c2352f", "#dfe5f4"];
     const pieces = Array.from({ length: 36 }).map(() => {
       const piece = document.createElement("span");
       piece.className = "confetti-piece";
@@ -1298,15 +1306,16 @@
   }
 
   function getBubbleLayout(index, count) {
+    // 奖项沿中央圆盘外围环绕，避免挡住正在揭晓的奖品
     const presets = [
-      { left: 14, top: 22, size: 122, duration: 8.2, delay: -0.6 },
-      { left: 26, top: 66, size: 116, duration: 9.1, delay: -2.1 },
-      { left: 50, top: 18, size: 128, duration: 8.8, delay: -1.8 },
-      { left: 74, top: 30, size: 120, duration: 9.5, delay: -0.9 },
-      { left: 86, top: 64, size: 110, duration: 8.7, delay: -2.8 },
-      { left: 50, top: 78, size: 118, duration: 9.3, delay: -1.1 },
-      { left: 16, top: 48, size: 108, duration: 8.4, delay: -2.5 },
-      { left: 82, top: 16, size: 102, duration: 7.9, delay: -1.4 },
+      { left: 18, top: 24, size: 112, duration: 8.2, delay: -0.6 },
+      { left: 15, top: 68, size: 108, duration: 9.1, delay: -2.1 },
+      { left: 82, top: 26, size: 116, duration: 8.8, delay: -1.8 },
+      { left: 85, top: 66, size: 104, duration: 9.5, delay: -0.9 },
+      { left: 36, top: 20, size: 98, duration: 8.7, delay: -2.8 },
+      { left: 64, top: 20, size: 100, duration: 9.3, delay: -1.1 },
+      { left: 34, top: 78, size: 96, duration: 8.4, delay: -2.5 },
+      { left: 66, top: 78, size: 98, duration: 7.9, delay: -1.4 },
     ];
 
     if (index < presets.length) {
