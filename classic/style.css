@@ -1455,6 +1455,132 @@ html[data-theme="light"] .pager-dot.is-active::before {
   background: rgba(240, 212, 154, 0.12);
 }
 
+/* ---------- 就地二次确认：按钮自己闪两下，不弹网页对话框 ---------- */
+.is-arming {
+  --arm-color: var(--gold);
+  border-color: var(--arm-color) !important;
+  color: var(--arm-color) !important;
+  background: rgba(240, 212, 154, 0.16) !important;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  animation: arm-pulse 0.9s ease-in-out infinite;
+}
+
+.is-arming[data-tone="danger"] {
+  --arm-color: #f0a49e;
+  background: rgba(194, 53, 47, 0.22) !important;
+  animation-name: arm-pulse-danger;
+}
+
+@keyframes arm-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(240, 212, 154, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(240, 212, 154, 0.22), 0 0 18px rgba(240, 212, 154, 0.24);
+  }
+}
+
+@keyframes arm-pulse-danger {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(194, 53, 47, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(194, 53, 47, 0.34), 0 0 18px rgba(194, 53, 47, 0.3);
+  }
+}
+
+/* ---------- 自定义确认层（替代 window.confirm） ---------- */
+.confirm-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(4, 5, 10, 0.7);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: confirm-fade 0.16s ease-out;
+}
+
+.confirm-card {
+  width: min(400px, 100%);
+  padding: 22px 22px 18px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--card2), var(--card));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+  animation: confirm-pop 0.2s cubic-bezier(0.22, 0.9, 0.3, 1);
+}
+
+.confirm-title {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 17px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.confirm-text {
+  margin: 0 0 18px;
+  color: var(--ink2);
+  font-size: 12.5px;
+  line-height: 1.7;
+  letter-spacing: 0.03em;
+  white-space: pre-line;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.confirm-actions button {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 12px;
+}
+
+@keyframes confirm-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes confirm-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+html[data-theme="light"] .confirm-card {
+  background: linear-gradient(180deg, #fffdf8, #f6f2e8);
+  border-color: rgba(166, 124, 34, 0.28);
+}
+
+html[data-theme="light"] .confirm-layer {
+  background: rgba(28, 24, 16, 0.42);
+}
+
+/* 浅色主题下二次确认态换成深一点的颜色，保证看得清 */
+html[data-theme="light"] .is-arming {
+  --arm-color: #8a6413;
+  background: rgba(201, 162, 78, 0.18) !important;
+}
+
+html[data-theme="light"] .is-arming[data-tone="danger"] {
+  --arm-color: #a92c26;
+  background: rgba(194, 53, 47, 0.16) !important;
+}
+
 /* 数据维护：清理全部缓存 */
 .danger-zone {
   display: flex;
@@ -1669,6 +1795,8 @@ textarea {
   border-radius: 50%;
   border: 1px solid rgba(240, 212, 154, 0.24);
   padding: 4px;
+  /* 图还没解码完时先给个底色，不会出现一块刺眼的空白 */
+  background: rgba(240, 212, 154, 0.06);
 }
 
 .editor-title {
@@ -1843,6 +1971,7 @@ html[data-theme="light"] .danger-zone .secondary-button.danger {
   border-radius: 50%;
   border: 1px solid rgba(240, 212, 154, 0.20);
   padding: 4px;
+  background: rgba(240, 212, 154, 0.06);
 }
 
 /* 还没上传奖品图时，在图片上打个标记，说明舞台会用奖名代替 */

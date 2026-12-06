@@ -105,6 +105,7 @@
     clearAllCacheButton: document.getElementById("clearAllCacheButton"),
     prizeEditorList: document.getElementById("prizeEditorList"),
     addPrizeButton: document.getElementById("addPrizeButton"),
+    restoreDefaultPrizesButton: document.getElementById("restoreDefaultPrizesButton"),
     prizeFolderButton: document.getElementById("prizeFolderButton"),
     prizeFolderInput: document.getElementById("prizeFolderInput"),
     probabilitySummary: document.getElementById("probabilitySummary"),
@@ -116,6 +117,10 @@
     clearRecordsButton: document.getElementById("clearRecordsButton"),
     recordTable: document.getElementById("recordTable"),
     imageManager: document.getElementById("imageManager"),
+    confirmLayer: document.getElementById("confirmLayer"),
+    confirmTitle: document.getElementById("confirmTitle"),
+    confirmText: document.getElementById("confirmText"),
+    confirmActions: document.getElementById("confirmActions"),
     toast: document.getElementById("toast"),
     tabButtons: Array.from(document.querySelectorAll(".tab-button")),
     panels: Array.from(document.querySelectorAll(".admin-panel")),
@@ -134,9 +139,6 @@
   let prizeSecretTargetId = "";
   let prizeSecretClickTimer = null;
   let pagerTicking = false;
-  // 批量选文件夹的二次确认状态
-  let folderArmed = false;
-  let folderArmTimer = null;
 
   /* 横屏两栏 / 竖屏两页：与 CSS 里的断点保持一致 */
   const LAYOUT_MEDIA = window.matchMedia(
@@ -177,8 +179,6 @@
     applyTheme(next);
     showToast(next === "dark" ? "已切换到深色主题" : "已切换到浅色主题");
   }
-
-  init();
 
   function init() {
     applyTheme(currentTheme());
@@ -296,6 +296,8 @@
   // 空格：待机时抽奖；结果出来后先回抽奖界面，绝不连着抽下一位（防误触）
   function handleGlobalKeydown(event) {
     if (event.defaultPrevented || isTypingTarget(event.target)) return;
+    // 确认层开着的时候，空格和方向键都不该去动抽奖
+    if (isConfirmOpen()) return;
 
     const resultOpen = !els.resultModal.classList.contains("hidden");
     const adminOpen = !els.adminModal.classList.contains("hidden");
@@ -407,6 +409,9 @@
       els.clearAllCacheButton.addEventListener("click", clearAllCache);
     }
     els.addPrizeButton.addEventListener("click", addPrize);
+    if (els.restoreDefaultPrizesButton) {
+      els.restoreDefaultPrizesButton.addEventListener("click", restoreDefaultPrizes);
+    }
     if (els.prizeFolderButton) {
       els.prizeFolderButton.addEventListener("click", handlePrizeFolderButton);
     }
@@ -628,14 +633,25 @@
     renderPrizeGrid();
     renderRecentRecords();
     renderStats();
+    // 后台没打开时不必重绘后台那几张长列表：省主线程，前台滑动更跟手
+    if (isAdminVisible()) {
+      renderAdminPanels();
+    }
+    renderDrawButton();
+    updatePager();
+    resetDrawPreview();
+  }
+
+  function isAdminVisible() {
+    return adminUnlocked && !els.adminModal.classList.contains("hidden");
+  }
+
+  function renderAdminPanels() {
     renderPrizeEditor();
     renderParticipantTable();
     renderRecordTable();
     renderImageManager();
     updateProbabilitySummary();
-    renderDrawButton();
-    updatePager();
-    resetDrawPreview();
   }
 
   function renderSettings() {
@@ -676,7 +692,7 @@
         ? `剩 ${prize.quantity}`
         : formatPercent(prize.probability);
       const thumb = hasPrizeImage(prize)
-        ? `<img src="${escapeHtml(getPrizeThumb(prize))}" alt="${escapeHtml(displayName)}" loading="lazy" decoding="async">`
+        ? `<img src="${escapeHtml(imageSrc(getPrizeThumb(prize)))}" alt="${escapeHtml(displayName)}" decoding="async">`
         : `<div class="prize-thumb-text">${escapeHtml(displayName)}</div>`;
 
       return `
@@ -692,6 +708,7 @@
     els.prizeGrid.style.scrollBehavior = "auto";
     els.prizeGrid.scrollLeft = keepScroll;
     els.prizeGrid.style.scrollBehavior = "";
+    warmImages(els.prizeGrid);
   }
 
   function renderRecentRecords() {
@@ -818,7 +835,7 @@
           <span class="bubble-count ${countInfo.className}">${escapeHtml(countInfo.text)}</span>
           ${textMode
             ? `<span class="bubble-text">${escapeHtml(name)}</span>`
-            : `<img src="${escapeHtml(getPrizeThumb(prize))}" alt="${escapeHtml(name)}" draggable="false"><span class="bubble-name">${escapeHtml(name)}</span>`}
+            : `<img src="${escapeHtml(imageSrc(getPrizeThumb(prize)))}" alt="${escapeHtml(name)}" draggable="false" decoding="async"><span class="bubble-name">${escapeHtml(name)}</span>`}
         </div>
       `;
       }).join("");
@@ -856,10 +873,14 @@
       return;
     }
 
-    els.prizeEditorList.innerHTML = state.prizes.map((prize, index) => `
+    els.prizeEditorList.innerHTML = state.prizes.map((prize, index) => {
+      // 没图时不写 src，避免浏览器把空地址当成当前页面去请求、显示成破图
+      const thumbSrc = hasPrizeImage(prize) ? imageSrc(getPrizeThumb(prize)) : "";
+
+      return `
       <article class="editor-card" data-id="${escapeHtml(prize.id)}">
         <div class="editor-top">
-          <img src="${escapeHtml(getPrizeThumb(prize))}" alt="${escapeHtml(getPrizeDisplayName(prize))}">
+          <img${thumbSrc ? ` src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(getPrizeDisplayName(prize))}"` : ' alt="" aria-hidden="true"'} decoding="async">
           <div class="table-grid">
             <h3 class="editor-title">${escapeHtml(getPrizeDisplayName(prize))}</h3>
             <div class="form-grid">
@@ -893,7 +914,9 @@
           <p class="editor-help">当前顺序：第 ${index + 1} 位</p>
         </div>
       </article>
-    `).join("");
+    `;
+    }).join("");
+    warmImages(els.prizeEditorList);
   }
 
   function renderParticipantTable() {
@@ -967,15 +990,16 @@
 
     if (action === "remove") {
       const target = state.participants[index];
-      if (!window.confirm(`确定从名单里删除「${target ? target.name : "该同学"}」吗？`)) return;
-
-      state.participants.splice(index, 1);
-      if (state.control.nextParticipantId === id) {
-        state.control.nextParticipantId = "";
-      }
-      saveState();
-      renderAll();
-      showToast(`已删除 ${target ? target.name : "该同学"}，需要时可重新导入。`);
+      // 第一次点变“确认？”，再点一次才真的删；不用网页弹窗
+      armButton(button, "确认？", () => {
+        state.participants.splice(index, 1);
+        if (state.control.nextParticipantId === id) {
+          state.control.nextParticipantId = "";
+        }
+        saveState();
+        renderAll();
+        showToast(`已删除 ${target ? target.name : "该同学"}，需要时可重新导入。`);
+      }, { tone: "danger", timeout: 3000 });
     }
   }
 
@@ -1057,12 +1081,89 @@
     return prize.thumb || prize.image;
   }
 
+  /* ---------- 图片地址缓存 ----------
+     state 里的图都是 data URL，每次重绘 innerHTML 浏览器都要重新做一遍
+     base64 解码，十几张就会让后台列表滚出空白。这里把同一张图只转一次
+     Blob，之后所有 <img> 共用同一个 blob: 地址，解码结果直接进内存缓存。 */
+  const imageUrlCache = new Map();
+  const IMAGE_CACHE_LIMIT = 400;
+
+  function dataUrlToBlob(dataUrl) {
+    const comma = dataUrl.indexOf(",");
+    if (comma < 0) return null;
+    const head = dataUrl.slice(0, comma);
+    const body = dataUrl.slice(comma + 1);
+    const type = (head.match(/^data:([^;,]+)/) || [])[1] || "image/jpeg";
+
+    try {
+      if (!/;base64/i.test(head)) {
+        return new Blob([decodeURIComponent(body)], { type });
+      }
+      const binary = atob(body);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return new Blob([bytes], { type });
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function imageSrc(url) {
+    if (!url) return "";
+    if (url.indexOf("data:") !== 0) return url;
+
+    const cached = imageUrlCache.get(url);
+    if (cached) return cached;
+
+    const blob = dataUrlToBlob(url);
+    if (!blob) return url;
+
+    // 超量时只丢掉最早的一批 key（不 revoke，避免正在显示的图突然变破图）
+    if (imageUrlCache.size >= IMAGE_CACHE_LIMIT) {
+      const stale = Array.from(imageUrlCache.keys()).slice(0, Math.floor(IMAGE_CACHE_LIMIT / 4));
+      stale.forEach((key) => imageUrlCache.delete(key));
+    }
+
+    const objectUrl = URL.createObjectURL(blob);
+    imageUrlCache.set(url, objectUrl);
+    return objectUrl;
+  }
+
+  function clearImageUrlCache() {
+    imageUrlCache.forEach((value) => URL.revokeObjectURL(value));
+    imageUrlCache.clear();
+  }
+
+  // 重绘后主动让浏览器先解码，滚到那一屏时图已经准备好了
+  function warmImages(root) {
+    if (!root) return;
+    const images = root.querySelectorAll("img");
+    if (!images.length) return;
+
+    const run = () => {
+      images.forEach((img) => {
+        if (img.complete && img.naturalWidth) return;
+        if (typeof img.decode === "function") {
+          img.decode().catch(() => {});
+        }
+      });
+    };
+
+    if (typeof requestIdleCallback === "function") {
+      requestIdleCallback(run, { timeout: 600 });
+    } else {
+      setTimeout(run, 60);
+    }
+  }
+
   function renderImageManager() {
     if (!els.imageManager) return;
 
     const logoCard = `
       <article class="image-card" data-type="logo">
-        <img src="${escapeHtml(state.settings.logo || DEFAULT_LOGO)}" alt="Logo">
+        <img src="${escapeHtml(imageSrc(state.settings.logo || DEFAULT_LOGO))}" alt="Logo" decoding="async">
         <h4>活动 Logo</h4>
         <div class="image-card-actions">
           <label>上传替换<input type="file" accept="image/*" data-action="upload-logo"></label>
@@ -1071,9 +1172,12 @@
       </article>
     `;
 
-    const prizeCards = state.prizes.map((prize) => `
+    const prizeCards = state.prizes.map((prize) => {
+      const thumbSrc = hasPrizeImage(prize) ? imageSrc(getPrizeThumb(prize)) : "";
+
+      return `
       <article class="image-card${hasPrizeImage(prize) ? "" : " is-placeholder"}" data-type="prize" data-id="${escapeHtml(prize.id)}">
-        <img src="${escapeHtml(getPrizeThumb(prize))}" alt="${escapeHtml(getPrizeDisplayName(prize))}">
+        <img${thumbSrc ? ` src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(getPrizeDisplayName(prize))}"` : ' alt="" aria-hidden="true"'} decoding="async">
         <h4>${escapeHtml(getPrizeDisplayName(prize))}</h4>
         <div class="image-card-actions">
           <label>上传替换<input type="file" accept="image/*" data-action="upload-prize"></label>
@@ -1082,9 +1186,11 @@
         </div>
         <p class="editor-help">未上传图片时，舞台气泡和中奖页都显示奖项名称</p>
       </article>
-    `).join("");
+    `;
+    }).join("");
 
     els.imageManager.innerHTML = logoCard + prizeCards;
+    warmImages(els.imageManager);
   }
 
   async function handleImageManagerChange(event) {
@@ -1191,7 +1297,10 @@
       els.adminLockSection.classList.remove("hidden");
       els.adminContent.classList.add("hidden");
       els.adminPasswordInput.focus();
+      return;
     }
+    // 打开时再画一次后台列表，保证是最新数据
+    renderAdminPanels();
   }
 
   function closeAdminModal() {
@@ -1209,6 +1318,7 @@
     adminUnlocked = true;
     els.adminLockSection.classList.add("hidden");
     els.adminContent.classList.remove("hidden");
+    renderAdminPanels();
     switchAdminTab("settings");
   }
 
@@ -1220,6 +1330,10 @@
     els.panels.forEach((panel) => {
       panel.classList.toggle("active", panel.dataset.panel === tab);
     });
+
+    // 切过去先把这一屏的图片解码好，滚动时不会一块块空白
+    const activePanel = els.panels.find((panel) => panel.dataset.panel === tab);
+    if (activePanel) warmImages(activePanel);
   }
 
   async function saveSettings() {
@@ -1272,6 +1386,23 @@
     showToast("已新增奖项。");
   }
 
+  // 恢复成出厂的四等奖项（三等奖 45 / 二等奖 30 / 一等奖 20 / 特等奖 5）
+  function restoreDefaultPrizes() {
+    armButton(els.restoreDefaultPrizesButton, "确认恢复？", () => {
+      state.prizes = DEFAULT_PRIZES.map((prize) => Object.assign({}, prize, {
+        id: createId(),
+        thumb: prize.thumb || "",
+      }));
+      state.control.nextPrizeId = "";
+      bubbleSignature = "";
+      bubbleLayoutKey = "";
+
+      saveState();
+      renderAll();
+      showToast("已恢复默认的 4 个奖项。");
+    }, { timeout: 3600 });
+  }
+
   /* ---------- 批量选文件夹：一次把整批奖品照片读进来 ----------
      点一下变成“确认上传请再次点击”，再点才打开文件夹选择框，
      避免手滑直接弹系统窗口。 */
@@ -1280,27 +1411,15 @@
   function handlePrizeFolderButton() {
     if (!els.prizeFolderInput) return;
 
-    if (!folderArmed) {
-      folderArmed = true;
-      els.prizeFolderButton.textContent = "确认上传请再次点击";
-      els.prizeFolderButton.classList.add("is-armed");
-      clearTimeout(folderArmTimer);
-      folderArmTimer = setTimeout(resetFolderButton, 5000);
-      return;
-    }
-
-    resetFolderButton();
-    // 清空 value，同一个文件夹选第二次也能触发 change
-    els.prizeFolderInput.value = "";
-    els.prizeFolderInput.click();
+    armButton(els.prizeFolderButton, "确认上传请再次点击", () => {
+      // 清空 value，同一个文件夹选第二次也能触发 change
+      els.prizeFolderInput.value = "";
+      els.prizeFolderInput.click();
+    }, { timeout: 5000 });
   }
 
   function resetFolderButton() {
-    folderArmed = false;
-    clearTimeout(folderArmTimer);
-    if (!els.prizeFolderButton) return;
-    els.prizeFolderButton.textContent = "选择奖品照片文件夹";
-    els.prizeFolderButton.classList.remove("is-armed");
+    resetArmedButton(els.prizeFolderButton);
   }
 
   function pickImageFiles(fileList) {
@@ -1393,9 +1512,14 @@
       return;
     }
 
-    const replace = window.confirm(
-      `已读取 ${files.length} 张图片。\n\n是否清空之前的奖项？\n\n确定：清空后重新生成奖项\n取消：保留原奖项，新图片追加在后面`
-    );
+    const replace = (await askChoice({
+      title: `已读取 ${files.length} 张图片`,
+      text: "要清空之前的奖项重新生成，还是把新图片追加在后面？",
+      buttons: [
+        { label: "保留并追加", value: false },
+        { label: "清空重建", value: true, primary: true },
+      ],
+    })) === true;
 
     const keptPrizes = replace ? [] : state.prizes.slice();
 
@@ -1426,9 +1550,14 @@
     renderAll();
     showToast(`已${replace ? "生成" : "追加"} ${entries.length} 个奖项。`);
 
-    const goSettings = window.confirm(
-      "是否进入后台设置奖品数量和名称？\n\n确定：进入“奖项管理”逐个修改\n取消：保持默认（每个奖项 10 个，名称取文件名）"
-    );
+    const goSettings = (await askChoice({
+      title: `已${replace ? "生成" : "追加"} ${entries.length} 个奖项`,
+      text: "现在去后台设置奖品名称和数量吗？每个奖项默认 10 个，名称取文件名。",
+      buttons: [
+        { label: "保持默认", value: false },
+        { label: "去设置", value: true, primary: true },
+      ],
+    })) === true;
     if (!goSettings) return;
 
     switchAdminTab("prizes");
@@ -1439,27 +1568,28 @@
     }
   }
 
-  /* ---------- 清理全部缓存：记录 + 所有上传图片 ---------- */
+  /* ---------- 清理全部缓存：记录 + 所有上传图片（含奖项管理里的图） ---------- */
   function clearAllCache() {
-    const confirmed = window.confirm(
-      "确定要清理全部缓存吗？\n\n将清空所有中奖记录，并删除已上传的奖品图片、Logo 和背景。\n奖项名称、数量、人员名单会保留。"
-    );
-    if (!confirmed) return;
+    armButton(els.clearAllCacheButton, "再点一次确认清理", () => {
+      state.records = [];
+      state.control = { nextPrizeId: "", nextParticipantId: "" };
 
-    if (!window.confirm("再次确认：图片和记录删除后无法恢复，继续吗？")) return;
+      // 奖项的展示图和缩略图一起清掉，奖项管理里也不会再残留旧图
+      state.prizes.forEach((prize) => {
+        prize.image = "";
+        prize.thumb = "";
+      });
+      state.settings.logo = DEFAULT_LOGO;
+      state.settings.background = "";
 
-    state.records = [];
-    state.control = { nextPrizeId: "", nextParticipantId: "" };
-    state.prizes.forEach((prize, index) => {
-      prize.image = getDefaultPrizeImage(index);
-      prize.thumb = "";
-    });
-    state.settings.logo = DEFAULT_LOGO;
-    state.settings.background = "";
+      clearImageUrlCache();
+      bubbleSignature = "";
+      bubbleLayoutKey = "";
 
-    saveState();
-    renderAll();
-    showToast("缓存已清理：中奖记录和上传的图片都已清空。");
+      saveState();
+      renderAll();
+      showToast("缓存已清理：中奖记录和所有上传的图片都已清空。");
+    }, { tone: "danger", timeout: 4000 });
   }
 
   function handlePrizeEditorInput(event) {
@@ -1595,26 +1725,22 @@
   }
 
   function clearParticipants() {
-    if (!window.confirm("确定要清空全部人员名单吗？")) {
-      return;
-    }
-
-    state.participants = [];
-    state.control.nextParticipantId = "";
-    saveState();
-    renderAll();
-    showToast("人员名单已清空。");
+    armButton(els.clearParticipantsButton, "确认清空名单？", () => {
+      state.participants = [];
+      state.control.nextParticipantId = "";
+      saveState();
+      renderAll();
+      showToast("人员名单已清空。");
+    }, { tone: "danger" });
   }
 
   function clearRecords() {
-    if (!window.confirm("确定要清空全部中奖记录吗？")) {
-      return;
-    }
-
-    state.records = [];
-    saveState();
-    renderAll();
-    showToast("中奖记录已清空。");
+    armButton(els.clearRecordsButton, "确认清空记录？", () => {
+      state.records = [];
+      saveState();
+      renderAll();
+      showToast("中奖记录已清空。");
+    }, { tone: "danger" });
   }
 
   function exportRecordsCsv() {
@@ -1872,7 +1998,7 @@
     const card = els.resultModal.querySelector(".result-card");
     if (card) card.classList.toggle("is-text", textMode);
     if (!textMode) {
-      els.resultPrizeImage.src = image;
+      els.resultPrizeImage.src = imageSrc(image);
     } else {
       els.resultPrizeImage.removeAttribute("src");
     }
@@ -2224,6 +2350,110 @@
     }, duration);
   }
 
+  /* ---------- 就地二次确认 ----------
+     不弹浏览器对话框：第一次点按钮变文案并闪烁，再点一次才真的执行。
+     3 秒内不点会自动恢复，误触也不会出事。 */
+  const armedButtons = new WeakMap();
+
+  function armButton(button, armedLabel, onConfirm, options = {}) {
+    if (!button) return;
+
+    const { tone = "", timeout = 3200 } = options;
+    const entry = armedButtons.get(button);
+
+    if (entry) {
+      clearTimeout(entry.timer);
+      armedButtons.delete(button);
+      button.classList.remove("is-arming");
+      button.removeAttribute("data-tone");
+      button.textContent = entry.original;
+      onConfirm();
+      return;
+    }
+
+    const original = button.textContent;
+    button.textContent = armedLabel;
+    button.classList.add("is-arming");
+    if (tone) button.setAttribute("data-tone", tone);
+
+    const timer = setTimeout(() => {
+      armedButtons.delete(button);
+      button.classList.remove("is-arming");
+      button.removeAttribute("data-tone");
+      button.textContent = original;
+    }, timeout);
+
+    armedButtons.set(button, { timer, original });
+  }
+
+  function resetArmedButton(button) {
+    if (!button) return;
+    const entry = armedButtons.get(button);
+    if (!entry) return;
+
+    clearTimeout(entry.timer);
+    armedButtons.delete(button);
+    button.classList.remove("is-arming");
+    button.removeAttribute("data-tone");
+    button.textContent = entry.original;
+  }
+
+  /* ---------- 自定义选择层：替代 window.confirm 的两三选一 ---------- */
+  let confirmCloser = null;
+
+  function askChoice(options) {
+    const { title, text = "", buttons } = options;
+
+    return new Promise((resolve) => {
+      if (confirmCloser) confirmCloser(null);
+
+      els.confirmTitle.textContent = title;
+      els.confirmText.textContent = text;
+      els.confirmText.hidden = !text;
+      els.confirmActions.innerHTML = "";
+
+      const settle = (value) => {
+        if (confirmCloser !== settle) return;
+        confirmCloser = null;
+        els.confirmLayer.classList.add("hidden");
+        document.removeEventListener("keydown", handleConfirmKey, true);
+        resolve(value);
+      };
+
+      const handleConfirmKey = (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          settle(null);
+        }
+      };
+
+      buttons.forEach((item) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = item.primary ? "primary-button compact" : "secondary-button compact";
+        if (item.tone === "danger") button.classList.add("danger");
+        button.textContent = item.label;
+        button.addEventListener("click", () => settle(item.value));
+        els.confirmActions.appendChild(button);
+      });
+
+      els.confirmLayer.onclick = (event) => {
+        if (event.target === els.confirmLayer) settle(null);
+      };
+
+      confirmCloser = settle;
+      els.confirmLayer.classList.remove("hidden");
+      document.addEventListener("keydown", handleConfirmKey, true);
+      const first = els.confirmActions.querySelector("button");
+      if (first) first.focus({ preventScroll: true });
+    });
+  }
+
+  function isConfirmOpen() {
+    return !els.confirmLayer.classList.contains("hidden");
+  }
+
   function downloadFile(content, filename, type) {
     const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
@@ -2281,4 +2511,7 @@
     oscillator.start(startTime);
     oscillator.stop(endTime);
   }
+
+  // 放在最后启动：此时所有 const / let 都已初始化，不会有暂时性死区
+  init();
 })();
