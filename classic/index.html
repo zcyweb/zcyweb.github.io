@@ -24,9 +24,9 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <button class="logo-button" id="logoButton" type="button" aria-label="点击 Logo 进入后台">
-          <img id="mainLogo" src="assets/logo/logo.png" alt="活动 Logo">
-        </button>
+        <div class="logo-button" aria-hidden="true">
+          <img id="mainLogo" src="assets/logo/logo.png" alt="">
+        </div>
         <div class="title-group">
           <p class="eyebrow">达州市耀华中学</p>
           <h1 id="activityTitle">学生自助抽奖</h1>
@@ -39,12 +39,13 @@
         <div class="status-chip" id="soundChip">音效开启</div>
         <button class="icon-button" id="themeButton" type="button" aria-label="切换主题">深色</button>
         <button class="icon-button" id="fullscreenButton" type="button">全屏</button>
+        <button class="icon-button admin-button" id="adminButton" type="button"><span class="admin-label-full">后台管理</span><span class="admin-label-short">后台</span></button>
       </div>
     </header>
 
     <main class="board" id="board">
-      <!-- 第一屏：抽奖舞台 -->
-      <section class="board-page board-page-draw">
+      <!-- 第一屏：抽奖舞台（只有飘动的奖品气泡和按钮） -->
+      <section class="board-page board-page-draw" id="boardPageDraw">
         <div class="stage-panel">
           <div class="draw-stage" id="drawStage">
             <div class="glow-ring glow-ring-1"></div>
@@ -56,20 +57,10 @@
               <div class="bubble-field" id="prizeBubbleField"></div>
             </div>
 
-            <div class="draw-copy">
-              <p class="draw-caption">即将揭晓</p>
-              <div class="marquee-shell">
-                <div class="marquee-track" id="drawNameTrack">
-                  <span id="drawPrizeName">等待开奖</span>
-                </div>
-              </div>
-              <p class="draw-description" id="drawDescription">点击下方按钮，开始本轮抽奖。</p>
-            </div>
-
             <div class="draw-actions">
               <button class="primary-button" id="startDrawButton" type="button">
                 <span class="button-glow"></span>
-                <span>开始抽奖</span>
+                <span id="startDrawLabel">开始抽奖</span>
               </button>
             </div>
           </div>
@@ -90,11 +81,13 @@
           </div>
         </div>
 
-        <p class="scroll-hint" aria-hidden="true">下滑查看奖品与中奖记录<i></i></p>
+        <button class="scroll-hint" id="pageHint" type="button">
+          <span>下滑查看奖品与中奖记录</span><i></i>
+        </button>
       </section>
 
       <!-- 第二屏：奖品展示 + 中奖记录 -->
-      <section class="board-page board-page-side">
+      <section class="board-page board-page-side" id="boardPageSide">
         <section class="panel-card prize-panel">
           <div class="panel-header">
             <div>
@@ -120,6 +113,11 @@
     </main>
   </div>
 
+  <nav class="pager-rail" id="pagerRail" aria-label="页面切换">
+    <button class="pager-dot is-active" type="button" data-page="0" aria-label="抽奖页"></button>
+    <button class="pager-dot" type="button" data-page="1" aria-label="奖品与记录页"></button>
+  </nav>
+
   <div class="modal-overlay hidden" id="resultModal">
     <div class="modal-card result-card">
       <button class="modal-close" id="closeResultModal" type="button">关闭</button>
@@ -130,8 +128,8 @@
         <img id="resultPrizeImage" src="assets/prizes/1.jpg" alt="中奖奖品">
       </div>
       <div class="winner-info">
-        <p id="resultParticipantText">中奖人：张三（001）</p>
-        <p id="resultTimeText">时间：2026-01-01 10:00:00</p>
+        <p id="resultParticipantText" class="result-person">中奖人：张三（001）</p>
+        <p id="resultTimeText" class="result-time">时间：2026-01-01 10:00:00</p>
       </div>
     </div>
   </div>
@@ -223,7 +221,7 @@
 
           <section class="admin-panel" data-panel="participants">
             <div class="panel-toolbar">
-              <p>支持导入 CSV，也支持手动粘贴名单。</p>
+              <p>支持导入 CSV，也支持手动粘贴名单。导入后抽奖按钮会依次显示每位同学的姓名。</p>
             </div>
             <div class="form-grid">
               <label class="field">

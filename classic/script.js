@@ -54,20 +54,23 @@
   const els = {
     backgroundLayer: document.getElementById("backgroundLayer"),
     mainLogo: document.getElementById("mainLogo"),
-    logoButton: document.getElementById("logoButton"),
     activityTitle: document.getElementById("activityTitle"),
     activitySubtitle: document.getElementById("activitySubtitle"),
     modeChip: document.getElementById("modeChip"),
     soundChip: document.getElementById("soundChip"),
     fullscreenButton: document.getElementById("fullscreenButton"),
     themeButton: document.getElementById("themeButton"),
+    adminButton: document.getElementById("adminButton"),
     board: document.getElementById("board"),
+    boardPageDraw: document.getElementById("boardPageDraw"),
+    boardPageSide: document.getElementById("boardPageSide"),
+    pageHint: document.getElementById("pageHint"),
+    pagerRail: document.getElementById("pagerRail"),
+    pagerDots: Array.from(document.querySelectorAll(".pager-dot")),
     drawStage: document.getElementById("drawStage"),
     prizeBubbleField: document.getElementById("prizeBubbleField"),
-    drawPrizeName: document.getElementById("drawPrizeName"),
-    drawNameTrack: document.getElementById("drawNameTrack"),
-    drawDescription: document.getElementById("drawDescription"),
     startDrawButton: document.getElementById("startDrawButton"),
+    startDrawLabel: document.getElementById("startDrawLabel"),
     totalPrizeCount: document.getElementById("totalPrizeCount"),
     participantCount: document.getElementById("participantCount"),
     recordCount: document.getElementById("recordCount"),
@@ -118,8 +121,6 @@
   let state = normalizeState(loadState());
   let isDrawing = false;
   let adminUnlocked = false;
-  let logoClickCount = 0;
-  let logoClickTimer = null;
   let toastTimer = null;
   let audioContext = null;
   let currentPreviewId = "";
@@ -129,6 +130,7 @@
   let prizeSecretClickCount = 0;
   let prizeSecretTargetId = "";
   let prizeSecretClickTimer = null;
+  let pagerTicking = false;
 
   /* 横屏两栏 / 竖屏两页：与 CSS 里的断点保持一致 */
   const LAYOUT_MEDIA = window.matchMedia(
@@ -187,7 +189,33 @@
     stageResizeTimer = setTimeout(() => {
       bubbleSignature = "";
       renderBubbleField();
+      syncPrizeCardWidth();
+      updatePager();
     }, 180);
+  }
+
+  /* 奖品卡宽度 = 每一排的高度 × 0.82；奖项少的时候把列宽撑开填满，不留大片空白 */
+  function syncPrizeCardWidth() {
+    const strip = els.prizeGrid;
+    if (!strip) return;
+    const height = strip.clientHeight;
+    if (!height) return;
+
+    const style = getComputedStyle(strip);
+    const gap = parseFloat(style.rowGap) || 8;
+    const rowHeight = Math.max(52, (height - gap - 8) / 2);
+    let width = rowHeight * 0.82;
+
+    const columns = Math.max(1, Math.ceil(state.prizes.length / 2));
+    const available = strip.clientWidth - 4;
+    if (columns * (width + gap) - gap < available) {
+      width = (available - gap * (columns - 1)) / columns;
+    }
+
+    // 撑开也别太扁，最多到高度的一半再多一点
+    width = Math.min(width, rowHeight * 1.45);
+    width = Math.round(Math.min(260, Math.max(78, width)));
+    strip.style.setProperty("--card-w", `${width}px`);
   }
 
   /* ---------- 横屏两栏 / 竖屏两页：切换时把页面滚回第一页 ---------- */
@@ -195,19 +223,127 @@
     const mode = LAYOUT_MEDIA.matches ? "grid" : "pager";
     document.documentElement.dataset.layout = mode;
     if (els.board) {
+      els.board.style.scrollBehavior = "auto";
       els.board.scrollTop = 0;
+      els.board.style.scrollBehavior = "";
     }
     bubbleSignature = "";
+    syncPrizeCardWidth();
+    updatePager();
+  }
+
+  /* ---------- 翻页：右侧指示点 + 底部提示 + 键盘 ---------- */
+  function isPagerMode() {
+    return document.documentElement.dataset.layout !== "grid";
+  }
+
+  function currentPage() {
+    if (!isPagerMode()) return 0;
+    const board = els.board;
+    if (!board) return 0;
+    return board.scrollTop > board.clientHeight * 0.5 ? 1 : 0;
+  }
+
+  function goToPage(index) {
+    if (!isPagerMode() || !els.board) return;
+    const target = Math.max(0, Math.min(1, index)) * els.board.clientHeight;
+    els.board.scrollTo({ top: target, behavior: "smooth" });
+  }
+
+  function requestPagerSync() {
+    if (pagerTicking) return;
+    pagerTicking = true;
+    requestAnimationFrame(() => {
+      pagerTicking = false;
+      updatePager();
+    });
+  }
+
+  // 滑动过程中先暂停气泡漂浮，手指离开再恢复：翻页更跟手
+  let scrollIdleTimer = null;
+  function handleBoardScroll() {
+    if (els.board) {
+      els.board.classList.add("is-scrolling");
+      clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = setTimeout(() => els.board.classList.remove("is-scrolling"), 150);
+    }
+    requestPagerSync();
+  }
+
+  function updatePager() {
+    const page = currentPage();
+    els.pagerDots.forEach((dot, index) => {
+      dot.classList.toggle("is-active", index === page);
+      dot.setAttribute("aria-current", index === page ? "true" : "false");
+    });
+    if (els.boardPageDraw) {
+      els.boardPageDraw.classList.toggle("is-offscreen", page === 1);
+    }
+  }
+
+  function isTypingTarget(node) {
+    if (!node || node.nodeType !== 1) return false;
+    const tag = node.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || node.isContentEditable;
+  }
+
+  // 空格：待机时抽奖；结果出来后先回抽奖界面，绝不连着抽下一位（防误触）
+  function handleGlobalKeydown(event) {
+    if (event.defaultPrevented || isTypingTarget(event.target)) return;
+
+    const resultOpen = !els.resultModal.classList.contains("hidden");
+    const adminOpen = !els.adminModal.classList.contains("hidden");
+
+    if (adminOpen) {
+      if (event.key === "Escape") closeAdminModal();
+      return;
+    }
+
+    if (event.key === "Escape") {
+      if (resultOpen) {
+        event.preventDefault();
+        closeResultModal();
+      }
+      return;
+    }
+
+    if (event.code === "Space" || event.key === " ") {
+      if (event.repeat) return;
+      event.preventDefault();
+      if (resultOpen) {
+        closeResultModal();
+        return;
+      }
+      if (isDrawing) return;
+      startDraw();
+      return;
+    }
+
+    if (resultOpen || !isPagerMode()) return;
+
+    if (event.key === "ArrowDown" || event.key === "PageDown") {
+      event.preventDefault();
+      goToPage(1);
+    } else if (event.key === "ArrowUp" || event.key === "PageUp") {
+      event.preventDefault();
+      goToPage(0);
+    }
   }
 
   function bindEvents() {
-    els.startDrawButton.addEventListener("click", startDraw);
+    els.startDrawButton.addEventListener("click", () => {
+      // 点完就交还焦点，避免空格键同时触发按钮点击
+      els.startDrawButton.blur();
+      startDraw();
+    });
     els.fullscreenButton.addEventListener("click", toggleFullscreen);
     if (els.themeButton) {
       els.themeButton.addEventListener("click", toggleTheme);
     }
     els.soundChip.addEventListener("click", toggleSound);
-    els.logoButton.addEventListener("click", handleLogoSecretEntry);
+    if (els.adminButton) {
+      els.adminButton.addEventListener("click", openAdminModal);
+    }
     document.addEventListener("fullscreenchange", syncFullscreenButtonText);
     window.addEventListener("resize", handleStageResize);
     window.addEventListener("orientationchange", () => setTimeout(syncLayoutMode, 260));
@@ -219,7 +355,20 @@
     // 舞台尺寸变化（字体加载、断点切换、侧栏重排）后按新尺寸重排气泡
     if (typeof ResizeObserver === "function") {
       new ResizeObserver(handleStageResize).observe(els.prizeBubbleField);
+      // 奖品框高度一变，卡片宽度跟着重算，两排卡永远填满框
+      new ResizeObserver(syncPrizeCardWidth).observe(els.prizeGrid);
     }
+
+    // 竖屏翻页：右侧指示点、底部提示、滚动位置
+    els.pagerDots.forEach((dot) => {
+      dot.addEventListener("click", () => goToPage(Number(dot.dataset.page) || 0));
+    });
+    if (els.pageHint) {
+      els.pageHint.addEventListener("click", () => goToPage(1));
+    }
+    els.board.addEventListener("scroll", handleBoardScroll, { passive: true });
+
+    document.addEventListener("keydown", handleGlobalKeydown);
 
     els.closeResultModal.addEventListener("click", closeResultModal);
     els.resultModal.addEventListener("click", (event) => {
@@ -347,10 +496,11 @@
   }
 
   function normalizeState(input) {
-    const safe = cloneData(DEFAULT_STATE);
-    const merged = Object.assign(safe, input || {});
+    // 先留一份干净的默认值：下面的 Object.assign 会把 safe 改掉
+    const defaults = cloneData(DEFAULT_STATE);
+    const merged = Object.assign({}, defaults, input || {});
 
-    merged.settings = Object.assign({}, safe.settings, input?.settings || {});
+    merged.settings = Object.assign({}, defaults.settings, input?.settings || {});
 
     // 旧版默认文案升级为新版标题，用户自己改过的标题保持不动
     if (merged.settings.title === "幸运抽奖系统" && merged.settings.subtitle === "点击学校logo5次，进入后台管理！") {
@@ -450,6 +600,8 @@
     renderRecordTable();
     renderImageManager();
     updateProbabilitySummary();
+    renderDrawButton();
+    updatePager();
     resetDrawPreview();
   }
 
@@ -473,6 +625,9 @@
   }
 
   function renderPrizeGrid() {
+    // 先定卡片宽度，再填内容，避免先按默认宽度闪一下
+    syncPrizeCardWidth();
+
     if (!state.prizes.length) {
       els.prizeGrid.innerHTML = `<div class="data-empty">暂无奖项，请先在后台新增奖项。</div>`;
       return;
@@ -516,14 +671,15 @@
     const records = [...state.records].reverse().slice(0, 200);
 
     els.recentRecords.innerHTML = records.map((record) => {
-      const participantText = record.participantName
-        ? `${record.participantName}（${record.participantId || "未编号"}）`
-        : "未导入人员名单";
+      // 没导入名单时只显示奖项和时间，不显示“未导入人员名单”这种提示
+      const person = record.participantName
+        ? `<p class="record-person">${escapeHtml(record.participantName)}${record.participantId ? `（${escapeHtml(record.participantId)}）` : ""}</p>`
+        : "";
 
       return `
         <article class="record-item">
           <h3>${escapeHtml(record.prizeName)}</h3>
-          <p>${escapeHtml(participantText)}</p>
+          ${person}
           <p>${escapeHtml(record.time)}</p>
         </article>
       `;
@@ -541,6 +697,47 @@
     if (els.recordTip) {
       els.recordTip.textContent = `${state.records.length} 条`;
     }
+  }
+
+  /* ---------- 名单轮转：按钮上直接写“下一位同学 请抽奖” ---------- */
+  // 按导入顺序一个一个来；开了“不重复中奖”就跳过已经中过的人
+  function getNextParticipant() {
+    const list = state.participants;
+    if (!list.length) return null;
+
+    const forced = list.find((item) => item.id === state.control.nextParticipantId);
+    if (forced) return forced;
+
+    if (state.settings.noRepeatWinners) {
+      const winnerIds = new Set(state.records.map((record) => record.participantId).filter(Boolean));
+      return list.find((item) => !winnerIds.has(item.id)) || null;
+    }
+
+    return list[state.records.length % list.length] || null;
+  }
+
+  function renderDrawButton() {
+    if (!els.startDrawLabel) return;
+
+    // 没导入名单：还是普通的“开始抽奖”，只抽奖项
+    if (!state.participants.length) {
+      els.startDrawLabel.textContent = "开始抽奖";
+      els.startDrawButton.disabled = false;
+      els.startDrawButton.removeAttribute("title");
+      return;
+    }
+
+    const person = getNextParticipant();
+    if (!person) {
+      els.startDrawLabel.textContent = "全部同学已抽完";
+      els.startDrawButton.disabled = true;
+      els.startDrawButton.title = "名单里的同学都已经中过奖了，可在后台关闭“人员默认不重复中奖”";
+      return;
+    }
+
+    els.startDrawLabel.textContent = `${person.name} 请抽奖`;
+    els.startDrawButton.disabled = false;
+    els.startDrawButton.title = `第 ${state.participants.indexOf(person) + 1} 位 / 共 ${state.participants.length} 位`;
   }
 
   function renderBubbleField() {
@@ -888,44 +1085,16 @@
     return state.prizes.reduce((sum, item) => sum + toSafeNumber(item.probability, 0), 0);
   }
 
-  function updateDrawPreview(item, description) {
-    currentPreviewId = item.id || "";
+  // 舞台上只有气泡：抽奖时靠高亮逐个点亮，不再有文字跑马灯
+  function updateDrawPreview(item) {
+    currentPreviewId = item && item.id ? item.id : "";
     renderBubbleField();
-    els.drawPrizeName.textContent = getPrizeDisplayName(item) || "抽奖中";
-    if (description) {
-      els.drawDescription.textContent = description;
-      return;
-    }
-
-    if (state.settings.mode === "quantity") {
-      els.drawDescription.textContent = "数量模式下，奖品会根据剩余数量参与随机抽取。";
-    } else {
-      const remaining = Math.max(0, 100 - getProbabilityTotal());
-      els.drawDescription.textContent = `概率模式下，剩余 ${formatPercent(remaining)} 为“谢谢参与”。`;
-    }
   }
 
-  // 待机状态：不高亮任何气泡，标题也不预先显示第一个奖项
+  // 待机状态：不高亮任何气泡
   function resetDrawPreview() {
     currentPreviewId = "";
     renderBubbleField();
-    els.drawPrizeName.textContent = "等待开奖";
-    els.drawDescription.textContent = state.settings.mode === "quantity"
-      ? "点击下方按钮，从全部奖项中随机开出一位幸运儿。"
-      : `点击下方按钮，剩余 ${formatPercent(Math.max(0, 100 - getProbabilityTotal()))} 为“谢谢参与”。`;
-  }
-
-  function handleLogoSecretEntry() {
-    logoClickCount += 1;
-    clearTimeout(logoClickTimer);
-    logoClickTimer = setTimeout(() => {
-      logoClickCount = 0;
-    }, 1800);
-
-    if (logoClickCount >= 5) {
-      logoClickCount = 0;
-      openAdminModal();
-    }
   }
 
   function openAdminModal() {
@@ -1195,7 +1364,6 @@
     isDrawing = true;
     els.startDrawButton.disabled = true;
     els.drawStage.classList.add("is-drawing");
-    els.drawNameTrack.classList.add("spinning");
 
     const candidates = getAnimationCandidates(finalPrize);
     await playDrawAnimation(candidates, finalPrize);
@@ -1244,34 +1412,18 @@
     return pickPrizeByProbability();
   }
 
+  // 名单模式下，中奖的就是按钮上写的那位同学，按导入顺序一个一个来
   function resolveFinalParticipant() {
     if (!state.participants.length) {
       return { person: null, error: "" };
     }
 
-    const forcedPerson = state.participants.find((item) => item.id === state.control.nextParticipantId);
-    if (forcedPerson) {
-      return { person: forcedPerson, error: "" };
+    const person = getNextParticipant();
+    if (!person) {
+      return { person: null, error: "名单里的同学都已经抽过了。" };
     }
 
-    const pool = getEligibleParticipants();
-    if (!pool.length) {
-      return { person: null, error: "没有可抽取的人员，请检查是否允许重复中奖。" };
-    }
-
-    return {
-      person: pool[Math.floor(Math.random() * pool.length)],
-      error: "",
-    };
-  }
-
-  function getEligibleParticipants() {
-    if (!state.settings.noRepeatWinners) {
-      return [...state.participants];
-    }
-
-    const winnerIds = new Set(state.records.map((record) => record.participantId).filter(Boolean));
-    return state.participants.filter((item) => !winnerIds.has(item.id));
+    return { person, error: "" };
   }
 
   function pickPrizeByQuantity() {
@@ -1335,24 +1487,31 @@
     return new Promise((resolve) => {
       const duration = 2200;
       const start = performance.now();
+      let lastIndex = -1;
 
       const step = () => {
         const elapsed = performance.now() - start;
         const progress = Math.min(elapsed / duration, 1);
         const slowFactor = 0.08 + progress * progress * 0.92;
-        const index = Math.floor(Math.random() * candidates.length);
-        const preview = candidates[index];
 
-        updateDrawPreview(preview, "奖项快速切换中，请等待结果揭晓。");
+        let index = Math.floor(Math.random() * candidates.length);
+        if (candidates.length > 1 && index === lastIndex) {
+          index = (index + 1) % candidates.length;
+        }
+        lastIndex = index;
+
+        updateDrawPreview(candidates[index]);
         if (state.settings.soundEnabled) {
           playTickSound(520 - progress * 180, 0.035);
         }
 
         if (progress >= 1) {
-          setTimeout(() => {
-            updateDrawPreview(finalPrize, `本轮结果：${getPrizeDisplayName(finalPrize)}`);
-            resolve();
-          }, 260);
+          // 停在最终奖项上多亮一下再弹结果，手感更实
+          updateDrawPreview(finalPrize);
+          if (state.settings.soundEnabled) {
+            playTickSound(760, 0.1);
+          }
+          setTimeout(resolve, 420);
           return;
         }
 
@@ -1388,8 +1547,6 @@
     saveState({ validatePrizeProbability: true });
 
     els.drawStage.classList.remove("is-drawing");
-    els.drawNameTrack.classList.remove("spinning");
-    els.startDrawButton.disabled = false;
     isDrawing = false;
 
     renderAll();
@@ -1419,9 +1576,15 @@
     } else {
       els.resultPrizeImage.removeAttribute("src");
     }
-    els.resultParticipantText.textContent = record.participantName
-      ? `中奖人：${record.participantName}（${record.participantId || "--"}）`
-      : "未导入人员名单";
+    // 没导入名单就整行不显示，别让学生看到“未导入人员名单”这种提示
+    if (record.participantName) {
+      els.resultParticipantText.textContent =
+        `中奖人：${record.participantName}${record.participantId ? `（${record.participantId}）` : ""}`;
+      els.resultParticipantText.hidden = false;
+    } else {
+      els.resultParticipantText.textContent = "";
+      els.resultParticipantText.hidden = true;
+    }
     els.resultTimeText.textContent = `时间：${record.time}`;
     els.resultModal.classList.remove("hidden");
     launchConfetti();
@@ -1538,7 +1701,7 @@
       const candidateSize = Math.min(
         width / candidate - 10,
         height / candidateRows - 10,
-        200
+        340
       );
       if (candidateSize > size) {
         size = candidateSize;
@@ -1557,14 +1720,14 @@
       const col = index % cols;
       const inRow = Math.min(cols, count - row * cols);
       const cellW = width / inRow;
-      const bubbleSize = Math.round(size * (0.94 + rnd() * 0.12));
+      const bubbleSize = Math.round(size * (0.90 + rnd() * 0.16));
       const radius = bubbleSize / 2;
 
       // 格子剩下的空隙决定能抖多少、能漂多远
       const slackX = Math.max(2, (cellW - bubbleSize) / 2);
       const slackY = Math.max(2, (cellH - bubbleSize) / 2);
-      const dx = Math.round((rnd() - 0.5) * 2 * Math.min(20, Math.max(3, slackX * 0.9)));
-      const dy = Math.round((rnd() - 0.5) * 2 * Math.min(16, Math.max(3, slackY * 0.9)));
+      const dx = Math.round((rnd() - 0.5) * 2 * Math.min(30, Math.max(4, slackX * 0.95)));
+      const dy = Math.round((rnd() - 0.5) * 2 * Math.min(24, Math.max(4, slackY * 0.95)));
       // 留出漂移量，气泡漂到最远处也不会被舞台边缘裁掉
       const padX = radius + Math.abs(dx) + 8;
       const padY = radius + Math.abs(dy) + 8;
@@ -1609,8 +1772,8 @@
         left: Number((safeX / width * 100).toFixed(2)),
         top: Number((safeY / height * 100).toFixed(2)),
         size: bubbleSize,
-        duration: 16 + Math.round(rnd() * 10),      // 16–26 秒漂一圈，慢悠悠的
-        delay: -Math.round(rnd() * 20),
+        duration: 12 + Math.round(rnd() * 9),       // 12–21 秒漂一圈，慢慢悠悠
+        delay: -Math.round(rnd() * 21),
         dx,
         dy,
       });
