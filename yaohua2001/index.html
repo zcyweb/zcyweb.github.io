@@ -509,9 +509,37 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   .rail-foot{margin-top:26px}
   .key-hint{display:none}
 }
+
+/* ---------- 浅色主题细节（默认主题） ---------- */
+[data-theme="light"] .ladder-row:hover{background:rgba(20,22,32,.045)}
+[data-theme="light"] .ladder-row.is-current{background:rgba(20,22,32,.06)}
+[data-theme="light"] .more-menu{box-shadow:0 18px 40px rgba(46,38,20,.16)}
+[data-theme="light"] .more-menu button:hover,
+[data-theme="light"] .admin-close:hover{background:rgba(20,22,32,.06)}
+[data-theme="light"] .admin-shade{background:rgba(32,26,16,.26)}
+[data-theme="light"] .admin-panel{box-shadow:0 24px 70px rgba(46,38,20,.18)}
+[data-theme="light"] .round-row.current{background:rgba(20,22,32,.045)}
+[data-theme="light"] .tile::after{background:linear-gradient(transparent,rgba(0,0,0,.62))}
+[data-theme="light"] .tile{box-shadow:0 0 0 1px var(--tile-bd),0 6px 16px rgba(46,38,20,.16)}
+[data-theme="light"] .core{box-shadow:0 0 0 1px var(--line2),0 0 60px rgba(46,38,20,.12)}
+[data-theme="light"] .wcard-inner{box-shadow:0 0 0 1px var(--tile-bd),0 22px 54px rgba(46,38,20,.20)}
+[data-theme="light"] .winner-card.active .wcard-inner{box-shadow:0 0 0 2px var(--accent),0 26px 70px rgba(46,38,20,.24)}
+[data-theme="light"] .mobile-rail-toggle{box-shadow:0 10px 26px rgba(46,38,20,.16)}
+[data-theme="light"] .rail-shade{background:rgba(32,26,16,.32)}
+[data-theme="light"] .rail-left{box-shadow:18px 0 44px rgba(46,38,20,.20)}
+[data-theme="light"] .toast{box-shadow:0 14px 36px rgba(46,38,20,.22)}
 </style>
 </head>
-<body data-theme="dark">
+<body data-theme="light">
+<script>
+/* 先按上次选择还原主题，避免深色用户看到一闪而过的浅色 */
+(function () {
+  try {
+    var s = JSON.parse(localStorage.getItem('gala_lottery_settings_v1') || '{}');
+    if (s && s.theme === 'dark') document.body.setAttribute('data-theme', 'dark');
+  } catch (e) {}
+})();
+</script>
 <div class="sky"></div>
 <div id="interactionLock" aria-hidden="true"></div>
 
@@ -548,7 +576,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <div id="moreMenu" class="more-menu hidden" role="menu">
           <button id="btnReload" role="menuitem">刷新名单</button>
           <button id="btnThumb" role="menuitem">重建缩略图缓存</button>
-          <button id="btnTheme" role="menuitem">切换浅色主题</button>
+          <button id="btnTheme" role="menuitem">切换深色主题</button>
           <button id="btnFull" role="menuitem">全屏演示（F）</button>
         </div>
       </div>
@@ -801,7 +829,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     cellSize: 1,
     animMode: 'wave',
     winLayout: 'step',          // 中奖页展示方式：step=逐位点「下一位」　grid=并排全部展示
-    theme: 'dark',
+    theme: 'light',
     currentRound: 0,
     rounds: [
       { name: '三等奖', count: 30, batch: 5 },
@@ -850,6 +878,14 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   if (!isFinite(settings.volume)) settings.volume = DEFAULT_SETTINGS.volume;
   settings.rollSpeed = Math.max(40, Math.min(220, Number(settings.rollSpeed) || DEFAULT_SETTINGS.rollSpeed));
   settings.cellSize = Math.max(.6, Math.min(1.6, Number(settings.cellSize) || DEFAULT_SETTINGS.cellSize));
+  // 默认主题改为浅色：老版本存下来的 'dark' 基本都是旧默认值，升级时统一换成浅色（只做一次，之后用户自己切换的会被记住）
+  (function migrateThemeToLight() {
+    try {
+      if (localStorage.getItem('gala_theme_default_light_v1')) return;
+      localStorage.setItem('gala_theme_default_light_v1', '1');
+      if (settings.theme === 'dark') { settings.theme = 'light'; saveJSON(KEY_SETTINGS, settings); }
+    } catch (e) {}
+  })();
   var winners = loadJSON(KEY_WINNERS, []);
   if (!Array.isArray(winners)) winners = [];
   winners = winners.filter(function (w) { return w && String(w.name || '').trim(); }).map(function (w) {

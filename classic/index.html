@@ -1,13 +1,21 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#06070d">
+  <meta name="theme-color" content="#f3f0e8">
   <title>达州市耀华中学 · 学生自助抽奖</title>
   <link rel="stylesheet" href="style.css">
+  <script>
+    /* 先按上次选择还原主题，避免深色用户看到一闪而过的浅色 */
+    try {
+      if (localStorage.getItem("luckyDrawProTheme_v1") === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <div class="background-layer" id="backgroundLayer"></div>
@@ -29,6 +37,7 @@
       <div class="topbar-actions">
         <div class="status-chip" id="modeChip">数量模式</div>
         <div class="status-chip" id="soundChip">音效开启</div>
+        <button class="icon-button" id="themeButton" type="button" aria-label="切换主题">深色</button>
         <button class="icon-button" id="fullscreenButton" type="button">全屏</button>
       </div>
     </header>

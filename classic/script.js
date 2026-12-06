@@ -18,10 +18,9 @@
             <stop offset="100%" stop-color="#c9a24e"/>
           </linearGradient>
         </defs>
-        <rect width="800" height="800" rx="80" fill="#101424"/>
         <circle cx="400" cy="290" r="150" fill="none" stroke="url(#g)" stroke-width="10" opacity="0.85"/>
         <circle cx="400" cy="290" r="118" fill="url(#g)" opacity="0.16"/>
-        <text x="400" y="560" text-anchor="middle" fill="#f0d49a" font-size="92" font-family="Songti SC, STSong, serif">谢谢参与</text>
+        <text x="400" y="560" text-anchor="middle" fill="#b8892e" font-size="92" font-family="Songti SC, STSong, serif">谢谢参与</text>
       </svg>
     `);
 
@@ -61,6 +60,7 @@
     modeChip: document.getElementById("modeChip"),
     soundChip: document.getElementById("soundChip"),
     fullscreenButton: document.getElementById("fullscreenButton"),
+    themeButton: document.getElementById("themeButton"),
     drawStage: document.getElementById("drawStage"),
     prizeBubbleField: document.getElementById("prizeBubbleField"),
     drawImage: document.getElementById("drawImage"),
@@ -131,9 +131,45 @@
   let prizeSecretTargetId = "";
   let prizeSecretClickTimer = null;
 
+  /* ---------- 主题：默认浅色，可切深色 ---------- */
+  const THEME_KEY = "luckyDrawProTheme_v1";
+
+  function currentTheme() {
+    try {
+      return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+    } catch (error) {
+      return "light";
+    }
+  }
+
+  function applyTheme(theme) {
+    const value = theme === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", value);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", value === "dark" ? "#06070d" : "#f3f0e8");
+    }
+    if (els.themeButton) {
+      const label = value === "dark" ? "浅色" : "深色";
+      els.themeButton.textContent = label;
+      els.themeButton.setAttribute("aria-label", "切换到" + label + "主题");
+      els.themeButton.title = "切换到" + label + "主题";
+    }
+  }
+
+  function toggleTheme() {
+    const next = currentTheme() === "dark" ? "light" : "dark";
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch (error) {}
+    applyTheme(next);
+    showToast(next === "dark" ? "已切换到深色主题" : "已切换到浅色主题");
+  }
+
   init();
 
   function init() {
+    applyTheme(currentTheme());
     bindEvents();
     if (els.openAdminButton) {
       els.openAdminButton.classList.add("hidden");
@@ -144,6 +180,9 @@
   function bindEvents() {
     els.startDrawButton.addEventListener("click", startDraw);
     els.fullscreenButton.addEventListener("click", toggleFullscreen);
+    if (els.themeButton) {
+      els.themeButton.addEventListener("click", toggleTheme);
+    }
     els.soundChip.addEventListener("click", toggleSound);
     els.logoButton.addEventListener("click", handleLogoSecretEntry);
     document.addEventListener("fullscreenchange", syncFullscreenButtonText);
