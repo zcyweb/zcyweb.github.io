@@ -591,7 +591,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
           <option value="zoom">缩放律动</option>
         </select>
       </label>
-      <div class="key-hint">空格 开始 / 停止 / 下一位<br>F 全屏 · ESC 返回</div>
+      <div class="key-hint">空格 开始 / 停止 / 下一位 / 返回抽奖<br>F 全屏 · ESC 返回</div>
     </div>
   </aside>
 
@@ -616,7 +616,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div id="winnerMeta" class="winner-meta"></div>
       <div id="winnerCarousel" class="winner-carousel"></div>
       <div class="winner-actions">
-        <button id="btnAgain" class="primary">继续抽取下一位</button>
+        <button id="btnAgain" class="primary">下一位</button>
         <button id="btnBack">返回抽奖界面</button>
       </div>
     </section>
@@ -2716,9 +2716,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     $('.controls').classList.add('hidden');
     document.body.classList.add('showing-winner');
     renderWinnerCarousel();
-    $('#btnAgain').textContent = (!gridMode && pendingIndex < pendingBatch.length - 1)
+    // 还有下一位 → 主按钮是「下一位」；念到最后一位 → 主按钮直接变成「返回抽奖界面」（空格同效），
+    // 右边那个同义的返回按钮就收起来，免得一排出现两个一模一样的按钮
+    var hasNext = !gridMode && pendingIndex < pendingBatch.length - 1;
+    $('#btnAgain').textContent = hasNext
       ? ('下一位（' + (pendingIndex + 2) + ' / ' + pendingBatch.length + '）')
-      : '继续抽取下一位';
+      : '返回抽奖界面';
+    $('#btnBack').style.display = hasNext ? '' : 'none';
     if (firstShow) {
       // 只在首次登场时重放入场动画；左右切换时保持画面稳定，避免闪烁
       var area = $('#winnerArea');
@@ -2737,9 +2741,21 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       Sound.ui('next');
       showWinnerAt(pendingIndex + 1);
     } else {
-      pendingBatch = []; pendingIndex = 0;
-      startDraw();
+      // 念完最后一位，空格不再自动开下一次：先回到星环，让全场看清这一轮抽的是哪个奖、
+      // 抽到第几位，再由主持人决定切下一轮还是继续抽——仪式感留在这里，也防误触
+      Sound.ui('press');
+      backToRolling();
     }
+  }
+  // 回到星环时，中心那句提示按本轮进度来说：这一轮抽满了就直接讲抽满，提醒切下一轮
+  function roundIdleHint() {
+    var r = currentRound();
+    if (!r) return '等待开始';
+    var drawn = roundCount(settings.currentRound);
+    if (r.count > 0 && drawn >= r.count) {
+      return '本轮已抽满 ' + drawn + ' / ' + r.count + ' · 请切换下一轮';
+    }
+    return '等待开始';
   }
   function backToRolling() {
     pendingBatch = []; pendingIndex = 0;
@@ -2749,7 +2765,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     $('#winnerArea').classList.add('hidden');
     $('#rollingArea').classList.remove('hidden');
     $('.controls').classList.remove('hidden');
-    $('#rollHint').textContent = '等待开始';
+    $('#rollHint').textContent = roundIdleHint();
     renderPreview();
   }
   function toggleDraw() {
