@@ -24,11 +24,12 @@
       </svg>
     `);
 
+  // 默认四个奖项：三等奖 45 / 二等奖 30 / 一等奖 20 / 特等奖 5
   const DEFAULT_PRIZES = [
-    { id: createId(), name: "一等奖", image: "assets/prizes/1.jpg", thumb: "", quantity: 5, probability: 1 },
-    { id: createId(), name: "二等奖", image: "assets/prizes/2.jpg", thumb: "", quantity: 10, probability: 5 },
-    { id: createId(), name: "三等奖", image: "assets/prizes/3.jpg", thumb: "", quantity: 20, probability: 20 },
-    { id: createId(), name: "四等奖", image: "assets/prizes/4.jpg", thumb: "", quantity: 50, probability: 30 },
+    { id: createId(), name: "三等奖", image: "assets/prizes/1.jpg", thumb: "", quantity: 45, probability: 45 },
+    { id: createId(), name: "二等奖", image: "assets/prizes/2.jpg", thumb: "", quantity: 30, probability: 30 },
+    { id: createId(), name: "一等奖", image: "assets/prizes/3.jpg", thumb: "", quantity: 20, probability: 20 },
+    { id: createId(), name: "特等奖", image: "assets/prizes/4.jpg", thumb: "", quantity: 5, probability: 5 },
   ];
 
   const DEFAULT_STATE = {
@@ -101,10 +102,12 @@
     settingNoRepeatWinners: document.getElementById("settingNoRepeatWinners"),
     saveSettingsButton: document.getElementById("saveSettingsButton"),
     resetBackgroundButton: document.getElementById("resetBackgroundButton"),
+    clearAllCacheButton: document.getElementById("clearAllCacheButton"),
     prizeEditorList: document.getElementById("prizeEditorList"),
     addPrizeButton: document.getElementById("addPrizeButton"),
+    prizeFolderButton: document.getElementById("prizeFolderButton"),
+    prizeFolderInput: document.getElementById("prizeFolderInput"),
     probabilitySummary: document.getElementById("probabilitySummary"),
-    participantFileInput: document.getElementById("participantFileInput"),
     participantTextarea: document.getElementById("participantTextarea"),
     importParticipantsButton: document.getElementById("importParticipantsButton"),
     clearParticipantsButton: document.getElementById("clearParticipantsButton"),
@@ -131,6 +134,9 @@
   let prizeSecretTargetId = "";
   let prizeSecretClickTimer = null;
   let pagerTicking = false;
+  // 批量选文件夹的二次确认状态
+  let folderArmed = false;
+  let folderArmTimer = null;
 
   /* 横屏两栏 / 竖屏两页：与 CSS 里的断点保持一致 */
   const LAYOUT_MEDIA = window.matchMedia(
@@ -397,13 +403,23 @@
 
     els.saveSettingsButton.addEventListener("click", saveSettings);
     els.resetBackgroundButton.addEventListener("click", resetBackground);
+    if (els.clearAllCacheButton) {
+      els.clearAllCacheButton.addEventListener("click", clearAllCache);
+    }
     els.addPrizeButton.addEventListener("click", addPrize);
+    if (els.prizeFolderButton) {
+      els.prizeFolderButton.addEventListener("click", handlePrizeFolderButton);
+    }
+    if (els.prizeFolderInput) {
+      els.prizeFolderInput.addEventListener("change", handlePrizeFolderChange);
+    }
     els.prizeEditorList.addEventListener("input", handlePrizeEditorInput);
     els.prizeEditorList.addEventListener("click", handlePrizeEditorClick);
     els.prizeEditorList.addEventListener("change", handlePrizeImageChange);
 
     els.importParticipantsButton.addEventListener("click", importParticipants);
     els.clearParticipantsButton.addEventListener("click", clearParticipants);
+    els.participantTable.addEventListener("click", handleParticipantTableClick);
 
     els.exportRecordsButton.addEventListener("click", exportRecordsCsv);
     els.clearRecordsButton.addEventListener("click", clearRecords);
@@ -511,11 +527,16 @@
     merged.prizes = Array.isArray(input?.prizes) && input.prizes.length
       ? input.prizes.map((item, index) => normalizePrize(item, index))
       : cloneData(DEFAULT_PRIZES);
+    // 旧版默认奖项（一等奖 5 / 二等奖 10 / 三等奖 20 / 四等奖 50）升级成新版默认
+    if (!(input?.records || []).length) {
+      merged.prizes = upgradeLegacyDefaultPrizes(merged.prizes);
+    }
     merged.participants = Array.isArray(input?.participants)
-      ? input.participants.map((item) => ({
-          id: String(item.id || "").trim(),
-          name: String(item.name || "").trim(),
-        })).filter((item) => item.id && item.name)
+      ? input.participants.map((item) => {
+          const name = String(item?.name || "").trim();
+          if (!name) return null;
+          return { id: String(item?.id || "").trim() || createId(), name };
+        }).filter(Boolean)
       : [];
     merged.records = Array.isArray(input?.records)
       ? input.records.map((item) => {
@@ -523,6 +544,7 @@
           return {
             id: createId(),
             participantId: String(item.participantId || "").trim(),
+            participantNo: toSafeNumber(item.participantNo, 0),
             participantName: String(item.participantName || "").trim(),
             prizeId: String(item.prizeId || "").trim(),
             prizeName: String(item.prizeName || "").trim(),
@@ -554,10 +576,21 @@
     };
   }
 
+  // 识别“旧版默认奖项”，原地升级为新版默认（用户自己改过的奖项不动）
+  function upgradeLegacyDefaultPrizes(prizes) {
+    const legacyNames = ["一等奖", "二等奖", "三等奖", "四等奖"];
+    const legacyQuantities = [5, 10, 20, 50];
+    const isLegacy = prizes.length === 4 && prizes.every((prize, index) => (
+      prize.name === legacyNames[index]
+      && toSafeNumber(prize.quantity, -1) === legacyQuantities[index]
+      && isPlaceholderImage(prize.image)
+    ));
+    return isLegacy ? cloneData(DEFAULT_PRIZES) : prizes;
+  }
+
   function cloneData(data) {
     return JSON.parse(JSON.stringify(data));
   }
-
   function createId() {
     return `id_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
   }
@@ -672,8 +705,9 @@
 
     els.recentRecords.innerHTML = records.map((record) => {
       // 没导入名单时只显示奖项和时间，不显示“未导入人员名单”这种提示
+      const serial = recordSerial(record);
       const person = record.participantName
-        ? `<p class="record-person">${escapeHtml(record.participantName)}${record.participantId ? `（${escapeHtml(record.participantId)}）` : ""}</p>`
+        ? `<p class="record-person">${escapeHtml(record.participantName)}${serial ? `（${escapeHtml(serial)}）` : ""}</p>`
         : "";
 
       return `
@@ -737,7 +771,8 @@
 
     els.startDrawLabel.textContent = `${person.name} 请抽奖`;
     els.startDrawButton.disabled = false;
-    els.startDrawButton.title = `第 ${state.participants.indexOf(person) + 1} 位 / 共 ${state.participants.length} 位`;
+    els.startDrawButton.title =
+      `第 ${state.participants.indexOf(person) + 1} 位 / 共 ${state.participants.length} 位`;
   }
 
   function renderBubbleField() {
@@ -867,29 +902,78 @@
       return;
     }
 
-    const rows = state.participants.map((person) => {
-      const won = state.records.some((record) => record.participantId === person.id);
-      return `
-        <div class="table-row">
-          <span>${escapeHtml(person.id)}</span>
-          <span>${escapeHtml(person.name)}</span>
-          <span>${won ? "已中奖" : "未中奖"}</span>
-          <span class="table-subtext">${won ? "如需再次中奖，可关闭“不重复中奖”" : "可参与抽奖"}</span>
-        </div>
-      `;
-    }).join("");
+    const total = state.participants.length;
+    // 序号就是名单里的位置：上下移动只换名字，序号始终 1、2、3… 从小到大
+    const rows = state.participants.map((person, index) => `
+      <div class="table-row" data-id="${escapeHtml(person.id)}">
+        <span class="row-no">${index + 1}</span>
+        <span class="row-name">${escapeHtml(person.name)}</span>
+        <span class="row-sort">
+          <button class="row-icon" type="button" data-action="move-up" title="上移" aria-label="上移"${index === 0 ? " disabled" : ""}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+          </button>
+          <button class="row-icon" type="button" data-action="move-down" title="下移" aria-label="下移"${index === total - 1 ? " disabled" : ""}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+        </span>
+        <span class="row-ops">
+          <button class="row-delete" type="button" data-action="remove" title="删除">删除</button>
+        </span>
+      </div>
+    `).join("");
 
     els.participantTable.innerHTML = `
-      <div class="table-grid">
+      <div class="table-grid participant-grid">
         <div class="table-row header">
-          <span>编号</span>
-          <span>姓名</span>
-          <span>状态</span>
-          <span>说明</span>
+          <span>序号</span>
+          <span>名字</span>
+          <span>排序</span>
+          <span>删除</span>
         </div>
         ${rows}
       </div>
     `;
+  }
+
+  function handleParticipantTableClick(event) {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+
+    const row = button.closest(".table-row[data-id]");
+    if (!row) return;
+
+    const id = row.dataset.id;
+    const index = state.participants.findIndex((item) => item.id === id);
+    if (index === -1) return;
+
+    const action = button.dataset.action;
+
+    if (action === "move-up" && index > 0) {
+      swapItems(state.participants, index, index - 1);
+      saveState();
+      renderParticipantTable();
+      // 抽奖顺序变了，按钮上的“下一位”要跟着变
+      renderDrawButton();
+      return;
+    }
+
+    if (action === "move-down" && index < state.participants.length - 1) {
+      swapItems(state.participants, index, index + 1);
+      saveState();
+      renderParticipantTable();
+      renderDrawButton();
+      return;
+    }
+
+    if (action === "remove") {
+      const [removed] = state.participants.splice(index, 1);
+      if (state.control.nextParticipantId === id) {
+        state.control.nextParticipantId = "";
+      }
+      saveState();
+      renderAll();
+      showToast(`已删除 ${removed ? removed.name : "该同学"}，需要时可重新导入。`);
+    }
   }
 
   function renderRecordTable() {
@@ -900,7 +984,7 @@
 
     const rows = [...state.records].reverse().map((record) => `
       <div class="table-row">
-        <span>${escapeHtml(record.participantId || "--")}</span>
+        <span>${escapeHtml(recordSerial(record) || "--")}</span>
         <span>${escapeHtml(record.participantName || "--")}</span>
         <span>${escapeHtml(record.prizeName)}</span>
         <span>${escapeHtml(record.time)}</span>
@@ -910,7 +994,7 @@
     els.recordTable.innerHTML = `
       <div class="table-grid">
         <div class="table-row header">
-          <span>编号</span>
+          <span>序号</span>
           <span>姓名</span>
           <span>奖项</span>
           <span>时间</span>
@@ -1109,6 +1193,8 @@
 
   function closeAdminModal() {
     els.adminModal.classList.add("hidden");
+    // 关掉后台时把“确认上传请再次点击”的状态复位，免得下次点一下就弹窗口
+    resetFolderButton();
   }
 
   function unlockAdmin() {
@@ -1181,6 +1267,196 @@
 
     renderAll();
     showToast("已新增奖项。");
+  }
+
+  /* ---------- 批量选文件夹：一次把整批奖品照片读进来 ----------
+     点一下变成“确认上传请再次点击”，再点才打开文件夹选择框，
+     避免手滑直接弹系统窗口。 */
+  const FOLDER_PRIZE_QUANTITY = 10;
+
+  function handlePrizeFolderButton() {
+    if (!els.prizeFolderInput) return;
+
+    if (!folderArmed) {
+      folderArmed = true;
+      els.prizeFolderButton.textContent = "确认上传请再次点击";
+      els.prizeFolderButton.classList.add("is-armed");
+      clearTimeout(folderArmTimer);
+      folderArmTimer = setTimeout(resetFolderButton, 5000);
+      return;
+    }
+
+    resetFolderButton();
+    // 清空 value，同一个文件夹选第二次也能触发 change
+    els.prizeFolderInput.value = "";
+    els.prizeFolderInput.click();
+  }
+
+  function resetFolderButton() {
+    folderArmed = false;
+    clearTimeout(folderArmTimer);
+    if (!els.prizeFolderButton) return;
+    els.prizeFolderButton.textContent = "选择奖品照片文件夹";
+    els.prizeFolderButton.classList.remove("is-armed");
+  }
+
+  function pickImageFiles(fileList) {
+    return Array.from(fileList || [])
+      .filter((file) => file && (
+        (file.type && file.type.indexOf("image/") === 0)
+        || /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name)
+      ))
+      .sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN", {
+        numeric: true,
+        sensitivity: "base",
+      }));
+  }
+
+  // 用文件名当奖项名：去掉扩展名和开头的编号（01-、2.、3_ 之类）
+  function prizeNameFromFile(fileName) {
+    const base = String(fileName || "").replace(/\.[^.]+$/, "").trim();
+    const cleaned = base
+      .replace(/^[\s\d._-]+(?=\D)/, "")
+      .replace(/^\d+\s*[.．、:：)）]\s*(?=\D)/, "")
+      .trim();
+    return cleaned || base || "奖项";
+  }
+
+  async function buildPrizeEntries(files, options = {}) {
+    const {
+      mainEdge = IMAGE_MAIN_EDGE,
+      mainQuality = 0.84,
+      thumbEdge = IMAGE_THUMB_EDGE,
+      thumbQuality = 0.78,
+    } = options;
+
+    const entries = [];
+    for (let index = 0; index < files.length; index++) {
+      showToast(`正在生成缩略图 ${index + 1}/${files.length}…`, 60000);
+      try {
+        const set = await buildPrizeImageSet(files[index], {
+          mainEdge,
+          mainQuality,
+          thumbEdge,
+          thumbQuality,
+        });
+        entries.push({
+          name: prizeNameFromFile(files[index].name),
+          image: set.image,
+          thumb: set.thumb,
+        });
+      } catch (error) {
+        // 解不出来的图直接跳过，不影响其它照片
+      }
+    }
+    return entries;
+  }
+
+  function buildPrizesFromEntries(entries) {
+    const count = entries.length;
+    const base = Math.floor(100 / count);
+    const remainder = 100 - base * count;
+
+    return entries.map((entry, index) => ({
+      id: createId(),
+      name: entry.name,
+      image: entry.image,
+      thumb: entry.thumb,
+      quantity: FOLDER_PRIZE_QUANTITY,
+      probability: base + (index === count - 1 ? remainder : 0),
+    }));
+  }
+
+  // 追加奖项后概率可能超过 100%，超过就按数量平均重分一次
+  function rebalanceProbabilities() {
+    if (!state.prizes.length) return;
+    const total = state.prizes.reduce((sum, prize) => sum + toSafeNumber(prize.probability, 0), 0);
+    if (total <= 100) return;
+
+    const count = state.prizes.length;
+    const base = Math.floor(100 / count);
+    const remainder = 100 - base * count;
+    state.prizes.forEach((prize, index) => {
+      prize.probability = base + (index === count - 1 ? remainder : 0);
+    });
+  }
+
+  async function handlePrizeFolderChange(event) {
+    const files = pickImageFiles(event.target.files);
+    event.target.value = "";
+
+    if (!files.length) {
+      showToast("这个文件夹里没有找到图片。");
+      return;
+    }
+
+    const replace = window.confirm(
+      `已读取 ${files.length} 张图片。\n\n是否清空之前的奖项？\n\n确定：清空后重新生成奖项\n取消：保留原奖项，新图片追加在后面`
+    );
+
+    const keptPrizes = replace ? [] : state.prizes.slice();
+
+    let entries = await buildPrizeEntries(files);
+    if (!entries.length) {
+      showToast("这些图片都读取失败了，请换一组试试。");
+      return;
+    }
+
+    state.prizes = keptPrizes.concat(buildPrizesFromEntries(entries));
+    state.control.nextPrizeId = "";
+    rebalanceProbabilities();
+
+    // 图片多时 localStorage 可能放不下：自动再压小一档重来
+    if (!saveState()) {
+      showToast("图片偏多，正在压得更小一些…", 60000);
+      entries = await buildPrizeEntries(files, {
+        mainEdge: 720,
+        mainQuality: 0.7,
+        thumbEdge: 300,
+        thumbQuality: 0.7,
+      });
+      state.prizes = keptPrizes.concat(buildPrizesFromEntries(entries));
+      rebalanceProbabilities();
+      saveState();
+    }
+
+    renderAll();
+    showToast(`已${replace ? "生成" : "追加"} ${entries.length} 个奖项。`);
+
+    const goSettings = window.confirm(
+      "是否进入后台设置奖品数量和名称？\n\n确定：进入“奖项管理”逐个修改\n取消：保持默认（每个奖项 10 个，名称取文件名）"
+    );
+    if (!goSettings) return;
+
+    switchAdminTab("prizes");
+    const firstInput = els.prizeEditorList.querySelector('input[data-field="name"]');
+    if (firstInput) {
+      firstInput.scrollIntoView({ block: "center", behavior: "smooth" });
+      firstInput.focus({ preventScroll: true });
+    }
+  }
+
+  /* ---------- 清理全部缓存：记录 + 所有上传图片 ---------- */
+  function clearAllCache() {
+    const confirmed = window.confirm(
+      "确定要清理全部缓存吗？\n\n将清空所有中奖记录，并删除已上传的奖品图片、Logo 和背景。\n奖项名称、数量、人员名单会保留。"
+    );
+    if (!confirmed) return;
+
+    if (!window.confirm("再次确认：图片和记录删除后无法恢复，继续吗？")) return;
+
+    state.records = [];
+    state.control = { nextPrizeId: "", nextParticipantId: "" };
+    state.prizes.forEach((prize, index) => {
+      prize.image = getDefaultPrizeImage(index);
+      prize.thumb = "";
+    });
+    state.settings.logo = DEFAULT_LOGO;
+    state.settings.background = "";
+
+    saveState();
+    renderAll();
+    showToast("缓存已清理：中奖记录和上传的图片都已清空。");
   }
 
   function handlePrizeEditorInput(event) {
@@ -1270,30 +1546,49 @@
     renderAll();
   }
 
-  async function importParticipants() {
-    let text = els.participantTextarea.value.trim();
-
-    if (!text && els.participantFileInput.files[0]) {
-      text = await readFileAsText(els.participantFileInput.files[0]);
-    }
-
-    if (!text) {
-      showToast("请先上传 CSV 或粘贴名单内容。");
+  /* ---------- 人员名单：一行一个或逗号分隔，导入自动编号，可追加 ---------- */
+  function importParticipants() {
+    const names = parseParticipantNames(els.participantTextarea.value);
+    if (!names.length) {
+      showToast("请先粘贴名单：一行一个名字，或用逗号分隔。");
       return;
     }
 
-    const list = parseParticipants(text);
-    if (!list.length) {
-      showToast("未识别到有效名单，请检查格式。");
+    const existing = new Set(state.participants.map((person) => person.name));
+    let added = 0;
+    let skipped = 0;
+
+    names.forEach((name) => {
+      if (existing.has(name)) {
+        skipped += 1;
+        return;
+      }
+      existing.add(name);
+      // 序号在渲染时按位置生成，这里只存名字
+      state.participants.push({ id: createId(), name });
+      added += 1;
+    });
+
+    if (!added) {
+      showToast(`这 ${skipped} 个名字都已经在名单里了。`);
       return;
     }
 
-    state.participants = list;
     saveState();
     renderAll();
     els.participantTextarea.value = "";
-    els.participantFileInput.value = "";
-    showToast(`已导入 ${list.length} 位人员。`);
+    showToast(`已导入 ${added} 位同学${skipped ? `，跳过 ${skipped} 个重复名字` : ""}。`);
+  }
+
+  // 支持换行 / 逗号 / 顿号 / 分号 / Tab 分隔；纯数字（旧编号）自动忽略
+  function parseParticipantNames(text) {
+    return String(text || "")
+      .replace(/\r/g, "")
+      .split(/[\n,，、;；\t]+/)
+      .map((item) => item.trim())
+      .filter((item) => item && !/^\d+$/.test(item))
+      .map((item) => item.replace(/^\d+\s*[.．、:：)）]\s*(?=\D)/, "").trim())
+      .filter(Boolean);
   }
 
   function clearParticipants() {
@@ -1326,9 +1621,9 @@
     }
 
     const lines = [
-      ["编号", "姓名", "奖项", "时间"],
+      ["序号", "姓名", "奖项", "时间"],
       ...state.records.map((record) => [
-        record.participantId || "",
+        recordSerial(record),
         record.participantName || "",
         record.prizeName,
         record.time,
@@ -1533,6 +1828,8 @@
     const record = {
       id: createId(),
       participantId: person?.id || "",
+      // 记下抽奖当时在名单里的序号（第几位）
+      participantNo: person ? state.participants.indexOf(person) + 1 : 0,
       participantName: person?.name || "",
       prizeId: prize.id,
       prizeName: getPrizeDisplayName(prize),
@@ -1578,8 +1875,9 @@
     }
     // 没导入名单就整行不显示，别让学生看到“未导入人员名单”这种提示
     if (record.participantName) {
+      const serial = recordSerial(record);
       els.resultParticipantText.textContent =
-        `中奖人：${record.participantName}${record.participantId ? `（${record.participantId}）` : ""}`;
+        `中奖人：${record.participantName}${serial ? `（${serial}）` : ""}`;
       els.resultParticipantText.hidden = false;
     } else {
       els.resultParticipantText.textContent = "";
@@ -1635,34 +1933,6 @@
     els.fullscreenButton.textContent = document.fullscreenElement ? "退出全屏" : "全屏";
   }
 
-  function parseParticipants(text) {
-    const lines = text
-      .replace(/\r/g, "")
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-
-    const list = [];
-    const seen = new Set();
-
-    for (const line of lines) {
-      const cells = line.split(/,|，|\t|;/).map((item) => item.trim()).filter(Boolean);
-      if (cells.length < 2) continue;
-
-      const [id, name] = cells;
-      const headerLine = `${id}${name}`.toLowerCase();
-      if (headerLine.includes("编号") || headerLine.includes("姓名") || headerLine.includes("idname")) {
-        continue;
-      }
-      if (seen.has(id)) continue;
-
-      list.push({ id, name });
-      seen.add(id);
-    }
-
-    return list;
-  }
-
   function swapItems(list, a, b) {
     [list[a], list[b]] = [list[b], list[a]];
   }
@@ -1674,6 +1944,14 @@
 
   function getPrizeDisplayName(prize) {
     return String(prize?.name || "").trim() || "未命名奖项";
+  }
+
+  // 记录里的序号：新记录直接用 participantNo，老记录退回纯数字编号
+  function recordSerial(record) {
+    if (!record) return "";
+    if (record.participantNo) return String(record.participantNo);
+    const id = String(record.participantId || "");
+    return /^\d+$/.test(id) ? id : "";
   }
 
   // 默认的 assets/prizes/N.jpg 只是占位色块，视为“还没上传奖品图片”
@@ -1880,12 +2158,19 @@
     return out;
   }
 
-  async function buildPrizeImageSet(file) {
+  async function buildPrizeImageSet(file, options = {}) {
+    const {
+      mainEdge = IMAGE_MAIN_EDGE,
+      mainQuality = 0.84,
+      thumbEdge = IMAGE_THUMB_EDGE,
+      thumbQuality = 0.78,
+    } = options;
+
     const { source, release } = await loadImageSource(file);
     try {
       return {
-        image: drawToDataUrl(source, IMAGE_MAIN_EDGE, 0.84, false),
-        thumb: drawToDataUrl(source, IMAGE_THUMB_EDGE, 0.78, false),
+        image: drawToDataUrl(source, mainEdge, mainQuality, false),
+        thumb: drawToDataUrl(source, thumbEdge, thumbQuality, false),
       };
     } finally {
       release();
@@ -1927,22 +2212,13 @@
     }
   }
 
-  async function readFileAsText(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ""));
-      reader.onerror = reject;
-      reader.readAsText(file, "utf-8");
-    });
-  }
-
-  function showToast(message) {
+  function showToast(message, duration = 2600) {
     els.toast.textContent = message;
     els.toast.classList.remove("hidden");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       els.toast.classList.add("hidden");
-    }, 2600);
+    }, duration);
   }
 
   function downloadFile(content, filename, type) {

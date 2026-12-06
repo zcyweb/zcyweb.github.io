@@ -51,7 +51,6 @@
             <div class="glow-ring glow-ring-1"></div>
             <div class="glow-ring glow-ring-2"></div>
             <span class="stage-corners" aria-hidden="true"></span>
-            <div class="stage-tag"><span class="live-dot"></span><span>LIVE</span></div>
 
             <div class="bubble-stage">
               <div class="bubble-field" id="prizeBubbleField"></div>
@@ -208,29 +207,37 @@
               <button class="primary-button compact" id="saveSettingsButton" type="button">保存活动设置</button>
               <button class="secondary-button compact" id="resetBackgroundButton" type="button">恢复默认背景</button>
             </div>
+
+            <div class="danger-zone">
+              <div>
+                <h3>数据维护</h3>
+                <p>清空全部中奖记录，并删除所有已上传的奖品图片、Logo 与背景。奖项名称、数量和人员名单会保留。</p>
+              </div>
+              <button class="secondary-button compact danger" id="clearAllCacheButton" type="button">清理全部缓存</button>
+            </div>
           </section>
 
           <section class="admin-panel" data-panel="prizes">
             <div class="panel-toolbar">
-              <p>支持新增、删除、排序、上传图片和切换数量 / 概率配置。</p>
-              <button class="primary-button compact" id="addPrizeButton" type="button">新增奖项</button>
+              <p>支持批量选文件夹、新增、删除、排序、上传图片和切换数量 / 概率配置。</p>
+              <div class="toolbar-actions">
+                <button class="secondary-button compact" id="prizeFolderButton" type="button">选择奖品照片文件夹</button>
+                <button class="primary-button compact" id="addPrizeButton" type="button">新增奖项</button>
+              </div>
             </div>
+            <input id="prizeFolderInput" type="file" accept="image/*" multiple webkitdirectory directory hidden>
             <div class="probability-summary" id="probabilitySummary">当前概率总和：0%</div>
             <div class="prize-editor-list" id="prizeEditorList"></div>
           </section>
 
           <section class="admin-panel" data-panel="participants">
             <div class="panel-toolbar">
-              <p>支持导入 CSV，也支持手动粘贴名单。导入后抽奖按钮会依次显示每位同学的姓名。</p>
+              <p>一行一个名字，或用逗号分隔。导入后自动生成序号，可上下调整抽奖顺序，每次导入都会追加到原名单后面。</p>
             </div>
             <div class="form-grid">
-              <label class="field">
-                <span>导入 CSV</span>
-                <input id="participantFileInput" type="file" accept=".csv,text/csv">
-              </label>
               <label class="field field-textarea">
-                <span>手动粘贴名单</span>
-                <textarea id="participantTextarea" placeholder="格式示例：&#10;001,张三&#10;002,李四"></textarea>
+                <span>粘贴名单</span>
+                <textarea id="participantTextarea" placeholder="一行一个名字，或用逗号分隔：&#10;张三&#10;李四&#10;王五&#10;&#10;也可以直接粘贴：张三,李四,王五"></textarea>
               </label>
             </div>
             <div class="button-row">
