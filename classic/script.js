@@ -966,13 +966,16 @@
     }
 
     if (action === "remove") {
-      const [removed] = state.participants.splice(index, 1);
+      const target = state.participants[index];
+      if (!window.confirm(`确定从名单里删除「${target ? target.name : "该同学"}」吗？`)) return;
+
+      state.participants.splice(index, 1);
       if (state.control.nextParticipantId === id) {
         state.control.nextParticipantId = "";
       }
       saveState();
       renderAll();
-      showToast(`已删除 ${removed ? removed.name : "该同学"}，需要时可重新导入。`);
+      showToast(`已删除 ${target ? target.name : "该同学"}，需要时可重新导入。`);
     }
   }
 
