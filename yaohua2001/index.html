@@ -830,7 +830,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="divider"></div>
       <div class="field">
         <label>手动添加名单</label>
-        <div class="desc" style="margin:0 0 8px">没有照片也能抽：每行一个名字，或用逗号隔开（中英文逗号都行）。加进来的名字会出现在上面的名单里，抽奖时显示金色姓名牌。</div>
+        <div class="desc" style="margin:0 0 8px">没有照片也能抽：每行一个名字，或用逗号隔开（中英文逗号都行）。加进来的名字会出现在上面的名单里，抽奖时显示金色姓名牌；之后刷新照片文件夹也会保留这些名字。</div>
         <textarea id="manualNames" class="manual-names" rows="4" spellcheck="false" placeholder="高一1班&#10;高一2班，高一3班&#10;张伟, 王芳, 李四"></textarea>
         <div class="btn-row">
           <button id="manualAdd" class="btn primary">加入名单</button>
@@ -841,14 +841,14 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="divider"></div>
       <div class="field">
         <label>名单备份（JSON）</label>
-        <div class="desc">只备份名字，不含照片；导入后没有照片的名字会自动使用金色姓名牌。</div>
+        <div class="desc">只备份名字，不含照片；导入后没有照片的名字会自动使用金色姓名牌。导入会整体替换当前名单。</div>
         <div class="btn-row">
           <button id="exportJson" class="btn">导出名单</button>
           <button id="importJson" class="btn">导入名单</button>
         </div>
       </div>
       <div class="divider"></div>
-      <button id="resetAll" class="btn danger">恢复默认设置并清空记录</button>
+      <button id="resetAll" class="btn danger">恢复默认设置并清空全部数据</button>
 
       <!-- 隐藏菜单：默认不显示，连点 5 次「数据管理」并输入密码后才出现 -->
       <div id="vaultBox" class="vault-box" hidden>
@@ -2052,6 +2052,16 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       });
     }).catch(function () { return null; });
   }
+  function idbClear(store) {
+    return openDB().then(function (db) {
+      if (!db) return;
+      return new Promise(function (resolve) {
+        var tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).clear();
+        tx.oncomplete = resolve; tx.onerror = resolve;
+      });
+    }).catch(function () {});
+  }
 
   /* ---------- 缩略图：避免滚动时反复解码大图 ---------- */
   function setThumbProgress(done, total) {
@@ -2207,13 +2217,37 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     renderHistory();
     renderAdminData();
     Thumb.ensure(false);
-    if (duplicates) setTimeout(function () { toast('已忽略 ' + duplicates + ' 个重名参与者，请保持文件名唯一'); }, 0);
+    if (duplicates) setTimeout(function () { toast('已忽略 ' + duplicates + ' 个重名参与者（同名只留第一个，有照片的优先）'); }, 0);
     return true;
   }
   function filesToParticipants(files) {
     return files.filter(function (f) { return IMG_EXT.test(f.name); }).map(function (f) {
       return { name: stripExt(f.name), url: URL.createObjectURL(f), file: f };
     });
+  }
+  // 没有照片的条目（手动添加 / JSON 导入）：刷新照片文件夹时必须保留，不能被冲掉
+  function photoLessParticipants() {
+    return participants.filter(function (p) { return !p.file; });
+  }
+  // 文件夹导入：照片以文件夹为准，无照片的条目原样留着（同名时照片优先）
+  function mergeFolderFiles(files) {
+    var photos = filesToParticipants(files);
+    var keep = photoLessParticipants();
+    if (!photos.length) return { ok: false, empty: true, kept: keep.length };
+    if (!setParticipants(photos.concat(keep))) return { ok: false, empty: false, kept: keep.length };
+    return { ok: true, photos: photos.length, kept: photoLessParticipants().length };
+  }
+  function toastFolderMerge(result, source) {
+    if (!result.ok) {
+      if (result.empty) {
+        toast(result.kept
+          ? '文件夹里没有图片，手动添加的 ' + result.kept + ' 位仍然保留'
+          : '文件夹中没有找到图片');
+      }
+      return;
+    }
+    toast((source ? '已从「' + source + '」读取 ' : '已读取 ') + result.photos + ' 张照片'
+      + (result.kept ? '，保留手动添加的 ' + result.kept + ' 位' : ''));
   }
   /* ---------- 示例名单：小学 18 个班 + 初高中 82 个班（随机均分），合计 100 个班 ---------- */
   var DEMO_TOTAL = 100;
@@ -2337,10 +2371,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       }
     }
     try { await walk(handle, 0); } catch (e) { toast('读取文件夹失败：' + e.message); return; }
-    var list = filesToParticipants(files);
-    if (!setParticipants(list)) return;
-    if (list.length) toast('已从「' + handle.name + '」读取 ' + participants.length + ' 张照片');
-    else toast('文件夹中没有找到图片');
+    toastFolderMerge(mergeFolderFiles(files), handle.name);
   }
 
   async function bindFolder() {
@@ -2385,15 +2416,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
   $('#folderPicker').addEventListener('change', function (e) {
     var files = Array.prototype.slice.call(e.target.files || []);
-    if (!files.length) return;
-    if (setParticipants(filesToParticipants(files))) toast('已导入 ' + participants.length + ' 位参与者');
+    if (files.length) toastFolderMerge(mergeFolderFiles(files));
     e.target.value = '';
   });
   $('#multiPicker').addEventListener('change', function (e) {
     var files = Array.prototype.slice.call(e.target.files || []);
     if (!files.length) return;
-    var old = participants.filter(function (p) { return p.url.indexOf('data:') === 0; });
-    setParticipants(old.concat(filesToParticipants(files)));
+    setParticipants(filesToParticipants(files).concat(photoLessParticipants()));
     e.target.value = '';
   });
 
@@ -2427,11 +2456,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       Promise.all(entries.map(readEntry)).then(function (groups) {
         var files = [];
         groups.forEach(function (g) { files = files.concat(g); });
-        if (files.length && setParticipants(filesToParticipants(files))) toast('已导入 ' + participants.length + ' 张照片');
+        if (files.length) toastFolderMerge(mergeFolderFiles(files));
       });
     } else {
       var files2 = Array.prototype.slice.call(e.dataTransfer.files || []);
-      if (files2.length && setParticipants(filesToParticipants(files2))) toast('已导入 ' + participants.length + ' 张照片');
+      if (files2.length) toastFolderMerge(mergeFolderFiles(files2));
     }
   });
 
@@ -2933,7 +2962,12 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     document.body.classList.toggle('has-recent', total > 0);
   }
   function renderAdminData() {
-    $('#dataCount').textContent = '当前 ' + participants.length + ' 位参与者';
+    var photos = 0;
+    participants.forEach(function (p) { if (p.file) photos++; });
+    var onlyName = participants.length - photos;
+    $('#dataCount').textContent = participants.length
+      ? ('当前 ' + participants.length + ' 位参与者' + (onlyName ? '（照片 ' + photos + ' · 只输名字 ' + onlyName + '）' : ''))
+      : '当前 0 位参与者';
     var box = $('#dataPreview');
     var keepTop = box.scrollTop;
     box.innerHTML = '';
@@ -2990,6 +3024,19 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     renderHistory();
     renderAdminData();
     toast('已删除「' + name + '」，还剩 ' + participants.length + ' 位');
+  }
+
+  // 清空整份名单（「恢复默认设置并清空全部数据」时用）
+  function clearRoster() {
+    if (rolling || settling) return;
+    participants.forEach(function (p) {
+      if (p.url && String(p.url).indexOf('blob:') === 0) URL.revokeObjectURL(p.url);
+      if (p.thumbUrl && String(p.thumbUrl).indexOf('blob:') === 0 && p.thumbUrl !== p.url) URL.revokeObjectURL(p.thumbUrl);
+    });
+    participants = [];
+    updateSourceStatus();
+    renderPreview();
+    renderAdminData();
   }
 
   // 手动输入的名单：换行、中英文逗号、顿号、分号都能当分隔符
@@ -3350,12 +3397,14 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   });
   $('#resetAll').addEventListener('click', function () {
     if (rolling || settling) { toast('请先停止当前抽奖'); return; }
-    armButton(this, '再点一次确认恢复', function () {
+    armButton(this, '再点一次全部清空', function () {
       settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
       winners = [];
       pendingBatch = []; pendingIndex = 0;
+      clearRoster();                 // 参与者名单也一起清掉（含手动添加的名字）
+      idbClear('thumbs');            // 顺手清掉缩略图缓存
       saveSettings(); saveWinners(); syncSettingsUI(); backToRolling(); renderHistory();
-      toast('已恢复默认设置');
+      toast('已恢复默认设置，名单与中奖记录都已清空');
     }, { tone: 'danger' });
   });
   function download(blob, name) {
