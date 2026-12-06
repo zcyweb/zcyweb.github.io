@@ -34,12 +34,12 @@
 html,
 body {
   margin: 0;
-  min-height: 100%;
+  height: 100%;
+  overflow: hidden;
 }
 
 body {
   position: relative;
-  overflow-x: hidden;
   font-family: var(--sans);
   color: var(--ink);
   background:
@@ -110,13 +110,21 @@ img {
     linear-gradient(180deg, rgba(6, 7, 13, 0.22), rgba(6, 7, 13, 0.72));
 }
 
-/* ---------- 骨架 ---------- */
+/* ---------- 骨架：整屏铺满，页面本身不滚动 ---------- */
 .app-shell {
   position: relative;
   z-index: 1;
-  width: min(1480px, calc(100% - 56px));
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.2vh, 14px);
+  width: 100%;
+  max-width: 1860px;
+  height: 100vh;
+  height: 100dvh;
   margin: 0 auto;
-  padding: 30px 0 48px;
+  padding: clamp(9px, 1.5vh, 18px) clamp(12px, 1.8vw, 26px) clamp(9px, 1.3vh, 16px);
+  padding-top: max(clamp(9px, 1.5vh, 18px), env(safe-area-inset-top));
+  overflow: hidden;
 }
 
 .glass-card {
@@ -127,41 +135,41 @@ img {
   -webkit-backdrop-filter: none;
 }
 
-/* ---------- 顶栏 ---------- */
+/* ---------- 顶栏：窄窄一条 ---------- */
 .topbar {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 28px;
-  padding: 0 2px 24px;
-  margin-bottom: 28px;
+  gap: clamp(10px, 2vw, 26px);
+  padding: 0 2px clamp(7px, 1.1vh, 12px);
   border-bottom: 1px solid var(--line);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: clamp(9px, 1.3vw, 15px);
   min-width: 0;
 }
 
 .logo-button {
   position: relative;
   flex: none;
-  width: 68px;
-  height: 68px;
-  padding: 3px;
+  width: clamp(38px, 5vh, 54px);
+  height: clamp(38px, 5vh, 54px);
+  padding: 2px;
   border-radius: 50%;
   background: transparent;
   border: 1px solid var(--line2);
-  box-shadow: 0 0 0 5px rgba(240, 212, 154, 0.04);
+  box-shadow: 0 0 0 4px rgba(240, 212, 154, 0.04);
   transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
 
 .logo-button::after {
   content: "";
   position: absolute;
-  inset: -7px;
+  inset: -6px;
   border-radius: 50%;
   border: 1px dashed rgba(240, 212, 154, 0.22);
   animation: orbit-spin 28s linear infinite;
@@ -170,7 +178,7 @@ img {
 
 .logo-button:hover {
   border-color: var(--gold);
-  box-shadow: 0 0 0 5px rgba(240, 212, 154, 0.08), 0 0 28px rgba(240, 212, 154, 0.14);
+  box-shadow: 0 0 0 4px rgba(240, 212, 154, 0.08), 0 0 24px rgba(240, 212, 154, 0.14);
 }
 
 .logo-button:active {
@@ -200,7 +208,6 @@ img {
 
 .title-group h1,
 .panel-header h2,
-.stage-header h2,
 .admin-header h2,
 .modal-card h2 {
   margin: 0;
@@ -209,9 +216,18 @@ img {
   letter-spacing: 0.08em;
 }
 
+.topbar .eyebrow {
+  margin: 0 0 2px;
+  font-size: 9px;
+  letter-spacing: 0.34em;
+}
+
 .title-group h1 {
-  font-size: clamp(26px, 2vw + 14px, 40px);
-  line-height: 1.15;
+  font-size: clamp(17px, 1vw + 8px, 27px);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: linear-gradient(180deg, #ffffff 8%, var(--gold) 96%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -219,18 +235,20 @@ img {
 }
 
 .title-group p:not(.eyebrow) {
-  margin: 7px 0 0;
+  margin: 3px 0 0;
   color: var(--ink3);
-  font-size: 12.5px;
-  letter-spacing: 0.08em;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
 }
 
 .status-chip,
@@ -238,14 +256,14 @@ img {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
-  padding: 0 14px;
+  min-height: 30px;
+  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--line2);
   background: transparent;
   color: var(--ink2);
-  font-size: 11.5px;
-  letter-spacing: 0.10em;
+  font-size: 11px;
+  letter-spacing: 0.08em;
   white-space: nowrap;
   transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
@@ -263,70 +281,131 @@ img {
 }
 
 .icon-button {
-  min-width: 74px;
+  min-width: 62px;
 }
 
-/* ---------- 主布局 ---------- */
-.main-layout {
+/* ---------- 主布局：默认竖屏两页 / 横屏两栏 ---------- */
+.board {
+  flex: 1;
+  min-height: 0;
+  display: block;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.board::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.board-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.board-page-side {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 350px;
-  gap: 30px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 0.66fr) minmax(0, 1fr);
+  gap: clamp(8px, 1.2vh, 14px);
+  min-height: 0;
+}
+
+.board-page-draw {
+  gap: 6px;
 }
 
 .stage-panel {
   position: relative;
-  padding: 0;
-}
-
-.stage-panel::before,
-.stage-panel::after {
-  content: "";
-  position: absolute;
-  width: 26px;
-  height: 26px;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.stage-panel::before {
-  top: -1px;
-  left: -1px;
-  border-top: 1px solid var(--gold);
-  border-left: 1px solid var(--gold);
-}
-
-.stage-panel::after {
-  right: -1px;
-  bottom: -1px;
-  border-right: 1px solid var(--gold);
-  border-bottom: 1px solid var(--gold);
-}
-
-.stage-header {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 6px 2px 18px;
+  flex-direction: column;
+  gap: clamp(6px, 1vh, 12px);
 }
 
-.stage-header h2,
-.panel-header h2 {
-  font-size: clamp(20px, 1.2vw + 14px, 26px);
-  color: var(--ink);
-}
-
-.live-badge {
+.stage-tag {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 3;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 7px 12px;
+  gap: 7px;
+  padding: 5px 10px;
   border: 1px solid var(--line2);
   border-radius: 999px;
+  background: rgba(6, 7, 13, 0.35);
   color: var(--ink3);
-  font-size: 10px;
-  letter-spacing: 0.28em;
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  pointer-events: none;
+}
+
+[data-theme="light"] .stage-tag {
+  background: rgba(255, 253, 248, 0.7);
+}
+
+.scroll-hint {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  height: 18px;
+  color: var(--ink3);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+}
+
+.scroll-hint i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-right: 1px solid var(--ink3);
+  border-bottom: 1px solid var(--ink3);
+  transform: rotate(45deg) translateY(-2px);
+  animation: hint-nudge 1.8s ease-in-out infinite;
+}
+
+@keyframes hint-nudge {
+  0%, 100% { transform: rotate(45deg) translate(0, -2px); opacity: 0.5; }
+  50% { transform: rotate(45deg) translate(3px, 1px); opacity: 1; }
+}
+
+/* 舞台四角的金色细角 */
+.stage-corners {
+  position: absolute;
+  inset: 8px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.5;
+  --c: var(--gold);
+  --l: 22px;
+  --w: 1px;
+  background:
+    linear-gradient(var(--c), var(--c)) 0 0 / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 0 / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 0 / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 0 / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 100% / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 100% / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100% / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100% / var(--w) var(--l) no-repeat;
+}
+
+.panel-header h2 {
+  font-size: clamp(15px, 1.1vw + 6px, 19px);
+  color: var(--ink);
 }
 
 .live-dot {
@@ -341,9 +420,13 @@ img {
 /* ---------- 抽奖舞台 ---------- */
 .draw-stage {
   position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.8vh, 10px);
   overflow: hidden;
-  min-height: 560px;
-  padding: 26px 28px 22px;
+  padding: clamp(12px, 1.8vh, 20px) clamp(12px, 1.6vw, 24px) clamp(10px, 1.6vh, 18px);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background:
@@ -398,19 +481,12 @@ img {
   background: rgba(201, 162, 78, 0.16);
 }
 
-.draw-visual {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  gap: 4px;
-  min-height: 430px;
-}
-
 .bubble-stage {
   position: relative;
+  z-index: 1;
+  flex: 1;
   width: 100%;
-  min-height: 330px;
+  min-height: 0;
 }
 
 /* 气泡池：整块矩形区域，不再裁成圆形，气泡在里面自由漂移 */
@@ -475,23 +551,25 @@ img {
 .draw-copy {
   position: relative;
   z-index: 1;
-  width: min(100%, 620px);
+  flex: none;
+  width: min(100%, 640px);
+  margin: 0 auto;
   text-align: center;
 }
 
 .draw-caption {
   margin: 0;
   color: var(--gold2);
-  font-size: 10.5px;
-  letter-spacing: 0.42em;
+  font-size: 9.5px;
+  letter-spacing: 0.4em;
   text-transform: uppercase;
 }
 
 .marquee-shell {
   position: relative;
-  height: 62px;
+  height: clamp(34px, 5.6vh, 56px);
   overflow: hidden;
-  margin: 4px 0 4px;
+  margin: 2px 0;
 }
 
 .marquee-track {
@@ -500,11 +578,19 @@ img {
   display: grid;
   place-items: center;
   font-family: var(--serif);
-  font-size: clamp(32px, 3.2vw, 48px);
+  font-size: clamp(24px, 2.6vw, 44px);
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   color: var(--gold);
   text-shadow: 0 0 36px rgba(240, 212, 154, 0.18);
+  white-space: nowrap;
+  padding: 0 8px;
+}
+
+.marquee-track span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .marquee-track.spinning {
@@ -514,20 +600,20 @@ img {
 .draw-description {
   margin: 0;
   color: var(--ink3);
-  font-size: 12.5px;
-  line-height: 1.8;
-  letter-spacing: 0.06em;
+  font-size: clamp(11px, 1vw + 3px, 12.5px);
+  line-height: 1.6;
+  letter-spacing: 0.05em;
+  min-height: 1.6em;
 }
 
 .draw-actions {
   position: relative;
   z-index: 1;
+  flex: none;
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 14px;
-  margin-top: 16px;
-  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .primary-button,
@@ -547,12 +633,13 @@ img {
 
 .primary-button {
   overflow: hidden;
-  min-height: 62px;
-  padding: 0 44px;
+  min-height: clamp(46px, 6.4vh, 60px);
+  padding: 0 clamp(30px, 4vw, 52px);
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: linear-gradient(180deg, #f8e7bb 0%, #e3c283 52%, #c9a24e 100%);
   color: #17120a;
   font-weight: 600;
+  font-size: clamp(13px, 1vw + 6px, 15px);
   letter-spacing: 0.18em;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.5),
@@ -613,15 +700,15 @@ img {
 
 /* ---------- 数据条 ---------- */
 .quick-stats {
+  flex: none;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 26px;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
 
 .stat-card {
-  padding: 20px 22px;
+  padding: clamp(5px, 0.9vh, 10px) clamp(8px, 1.2vw, 16px);
   border-right: 1px solid var(--line);
   background: transparent;
 }
@@ -633,29 +720,28 @@ img {
 .stat-card p {
   margin: 0;
   color: var(--ink3);
-  font-size: 10.5px;
-  letter-spacing: 0.24em;
+  font-size: 9.5px;
+  letter-spacing: 0.2em;
 }
 
 .stat-card h3 {
-  margin: 10px 0 0;
+  margin: 3px 0 0;
   font-family: var(--serif);
   font-weight: 500;
-  font-size: clamp(30px, 2.4vw, 42px);
+  font-size: clamp(18px, 1.6vw + 6px, 28px);
   line-height: 1;
   color: var(--gold);
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 侧栏 ---------- */
-.sidebar-panel {
-  display: grid;
-  gap: 26px;
-}
-
+/* ---------- 侧栏面板 ---------- */
 .panel-card {
   position: relative;
-  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(10px, 1.4vh, 16px) clamp(10px, 1.2vw, 16px);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: linear-gradient(180deg, rgba(21, 26, 46, 0.62), rgba(10, 13, 24, 0.7));
@@ -666,7 +752,7 @@ img {
   content: "";
   position: absolute;
   top: -1px;
-  left: 20px;
+  left: 16px;
   width: 44px;
   height: 1px;
   background: var(--gold);
@@ -674,40 +760,94 @@ img {
 }
 
 .panel-header {
+  flex: none;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 14px;
+  padding-bottom: 9px;
   border-bottom: 1px solid var(--line);
 }
 
+.panel-header .section-label {
+  margin-bottom: 3px;
+  font-size: 9px;
+  letter-spacing: 0.34em;
+}
+
 .panel-header h2 {
-  font-size: 20px;
+  font-size: clamp(14px, 1vw + 6px, 18px);
 }
 
 .panel-tip {
   margin: 0;
   color: var(--ink3);
-  font-size: 10.5px;
+  font-size: 10px;
   letter-spacing: 0.06em;
   text-align: right;
+  white-space: nowrap;
 }
 
-.prize-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 16px;
+/* 奖品展示：横向滑动，卡片高度跟着框走，永远不溢出 */
+.prize-strip {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: clamp(8px, 1vw, 12px);
+  margin-top: 10px;
+  padding: 2px 2px 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  cursor: grab;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(240, 212, 154, 0.28) transparent;
+}
+
+.prize-strip.is-dragging {
+  cursor: grabbing;
+  scroll-behavior: auto;
+  scroll-snap-type: none;
+}
+
+.prize-strip::-webkit-scrollbar {
+  height: 4px;
+}
+
+.prize-strip::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.prize-strip::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(240, 212, 154, 0.26);
 }
 
 .prize-item {
-  padding: 9px;
+  position: relative;
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  min-width: 92px;
+  max-width: 232px;
+  aspect-ratio: 0.82;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: rgba(8, 10, 20, 0.45);
   cursor: pointer;
+  scroll-snap-align: start;
   transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .prize-item:hover {
@@ -720,22 +860,50 @@ img {
   transform: scale(0.985);
 }
 
+/* 五连击暗门：只有极细的一圈金线和右上角小点，学生看不出来 */
+.prize-item.is-armed::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--gold);
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.prize-item.is-armed::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 2;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--gold);
+  opacity: 0.8;
+}
+
 .prize-item img {
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
-  aspect-ratio: 1 / 1;
+  height: auto;
   object-fit: cover;
   border-radius: 4px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   filter: saturate(0.92) contrast(1.02);
 }
 
 /* 未上传奖品图时，奖项卡用文字代替图片 */
 .prize-thumb-text {
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
   place-items: center;
   width: 100%;
-  aspect-ratio: 1 / 1;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   padding: 8px;
   border-radius: 4px;
   border: 1px solid rgba(240, 212, 154, 0.22);
@@ -744,11 +912,12 @@ img {
     linear-gradient(180deg, rgba(240, 212, 154, 0.10), rgba(10, 12, 22, 0.55));
   color: var(--gold);
   font-family: var(--serif);
-  font-size: 19px;
+  font-size: clamp(13px, 2.2vh, 19px);
   letter-spacing: 0.06em;
   line-height: 1.3;
   text-align: center;
   word-break: break-word;
+  overflow: hidden;
 }
 
 .prize-item h3,
@@ -757,28 +926,57 @@ img {
   margin: 0;
   font-family: var(--serif);
   font-weight: 500;
-  font-size: 15px;
-  letter-spacing: 0.08em;
+  font-size: clamp(12px, 0.6vw + 9px, 14px);
+  letter-spacing: 0.06em;
   color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 没图时名字已经在缩略图区里了，下面不再重复一遍 */
+.prize-item.is-text h3 {
+  display: none;
 }
 
 .prize-item p,
 .prize-meta {
-  margin: 5px 0 0;
+  margin: 3px 0 0;
   color: var(--ink3);
-  font-size: 10.5px;
+  font-size: 10px;
   letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
+/* 中奖记录：纵向滚动 */
 .recent-records {
-  display: grid;
-  gap: 0;
-  margin-top: 8px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(240, 212, 154, 0.26) transparent;
+}
+
+.recent-records::-webkit-scrollbar {
+  width: 4px;
+}
+
+.recent-records::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(240, 212, 154, 0.26);
 }
 
 .record-item {
   position: relative;
-  padding: 13px 0 13px 18px;
+  flex: none;
+  padding: 9px 0 9px 16px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -790,7 +988,7 @@ img {
   content: "";
   position: absolute;
   left: 1px;
-  top: 19px;
+  top: 15px;
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -799,15 +997,15 @@ img {
 }
 
 .record-item h3 {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--gold);
 }
 
 .record-item p {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   color: var(--ink3);
-  font-size: 11.5px;
-  line-height: 1.6;
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .data-empty {
@@ -831,10 +1029,10 @@ img {
   position: absolute;
   left: var(--bubble-left);
   top: var(--bubble-top);
-  width: min(var(--bubble-size), 26vw);
-  height: min(var(--bubble-size), 26vw);
-  margin-left: calc(min(var(--bubble-size), 26vw) / -2);
-  margin-top: calc(min(var(--bubble-size), 26vw) / -2);
+  width: var(--bubble-size);
+  height: var(--bubble-size);
+  margin-left: calc(var(--bubble-size) / -2);
+  margin-top: calc(var(--bubble-size) / -2);
   padding: 6px;
   border-radius: 50%;
   background:
@@ -889,12 +1087,12 @@ img {
   position: relative;
   z-index: 1;
   display: block;
-  padding: 0 9px;
+  padding: 0 4px;
   color: var(--gold);
   font-family: var(--serif);
-  font-size: min(var(--bubble-font, 24px), 5.4vw);
-  line-height: 1.22;
-  letter-spacing: 0.03em;
+  font-size: var(--bubble-font, 24px);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
   text-align: center;
   word-break: break-word;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
@@ -1654,160 +1852,240 @@ textarea {
 }
 
 /* ---------- 响应式 ---------- */
-/* 1366×768 这类矮屏笔记本 / 投影：压缩纵向留白，保证开始按钮在首屏 */
-@media (max-height: 820px) and (min-width: 841px) {
+/* 竖屏 / 窄窗口：两页上下翻（第一页抽奖，第二页奖品 + 记录） */
+
+/* 横屏且够宽够高：左右两栏（左抽奖，右上奖品，右下记录），整页不滚动 */
+@media (min-width: 900px) and (min-height: 500px) and (orientation: landscape) {
+  .board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(308px, 32%);
+    gap: clamp(10px, 1.4vw, 20px);
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+
+  .board-page {
+    height: auto;
+    scroll-snap-align: none;
+  }
+
+  .board-page-draw {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .board-page-side {
+    grid-template-rows: minmax(0, 0.94fr) minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .scroll-hint {
+    display: none;
+  }
+}
+
+/* 超宽屏：右栏给足宽度，奖品卡能多露半张 */
+@media (min-width: 1600px) and (min-height: 500px) and (orientation: landscape) {
+  .board {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 28%);
+  }
+}
+
+/* 矮屏横屏（如 1366×768 / 1280×720 投影）：压缩纵向留白 */
+@media (max-height: 760px) and (min-width: 900px) and (orientation: landscape) {
   .app-shell {
-    padding-top: 18px;
-    padding-bottom: 26px;
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 
   .topbar {
-    padding-bottom: 14px;
-    margin-bottom: 18px;
+    padding-bottom: 7px;
   }
 
   .logo-button {
-    width: 54px;
-    height: 54px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .topbar .eyebrow {
+    display: none;
   }
 
   .title-group h1 {
-    font-size: 30px;
+    font-size: 19px;
   }
 
-  .stage-header {
-    padding-bottom: 12px;
+  .title-group p:not(.eyebrow) {
+    margin-top: 1px;
+    font-size: 10.5px;
   }
 
   .draw-stage {
-    min-height: 470px;
-    padding: 18px 22px;
-  }
-
-  .draw-visual {
-    min-height: 360px;
-  }
-
-  .bubble-stage {
-    min-height: 300px;
+    padding: 10px 16px;
   }
 
   .marquee-shell {
-    height: 52px;
-  }
-
-  .marquee-track {
-    font-size: 34px;
-  }
-
-  .draw-actions {
-    margin-top: 10px;
+    height: 34px;
   }
 
   .primary-button {
-    min-height: 52px;
+    min-height: 42px;
   }
 
-  .quick-stats {
-    margin-top: 14px;
-  }
-
-  .stat-card {
-    padding: 12px 16px;
+  .stat-card p {
+    font-size: 9px;
+    letter-spacing: 0.14em;
   }
 
   .stat-card h3 {
-    margin-top: 6px;
-    font-size: 28px;
+    font-size: 19px;
   }
 }
 
-@media (max-width: 1180px) {
-  .app-shell {
-    width: min(100%, calc(100% - 36px));
-  }
-
-  .main-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-  }
-
-  .sidebar-panel {
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-  }
-}
-
-@media (max-width: 840px) {
-  .app-shell {
-    width: min(100%, calc(100% - 24px));
-    padding: 18px 0 32px;
-  }
-
+/* 窄屏：顶栏只留 logo、标题和两个按钮 */
+@media (max-width: 720px) {
   .topbar {
-    display: grid;
-    gap: 16px;
-    padding-bottom: 18px;
-    margin-bottom: 20px;
+    gap: 8px;
   }
 
   .topbar-actions {
-    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .status-chip {
+    display: none;
+  }
+
+  .icon-button {
+    min-width: 54px;
+    padding: 0 10px;
+    font-size: 10.5px;
+  }
+
+  .topbar .eyebrow {
+    display: none;
+  }
+
+  .title-group h1 {
+    font-size: 17px;
+  }
+
+  .title-group p:not(.eyebrow) {
+    display: none;
   }
 
   .logo-button {
-    width: 56px;
-    height: 56px;
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* 很矮的竖屏（小手机）：藏掉数据条，把高度全留给气泡和按钮 */
+@media (max-height: 700px) and (orientation: portrait) {
+  .quick-stats {
+    display: none;
   }
 
-  .stage-header,
-  .panel-header,
-  .admin-header {
-    display: grid;
-    gap: 10px;
-    align-items: start;
-  }
-
-  .draw-stage {
-    min-height: 520px;
-    padding: 22px 16px;
-  }
-
-  .draw-stage::before {
-    width: 480px;
-    height: 480px;
-  }
-
-  .draw-visual {
-    min-height: 430px;
-  }
-
-  .bubble-stage {
-    min-height: 360px;
-  }
-
-  .marquee-shell {
-    height: 60px;
-  }
-
-  .quick-stats,
-  .sidebar-panel,
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .stat-card {
-    border-right: none;
-    border-bottom: 1px solid var(--line);
-    padding: 16px 6px;
-  }
-
-  .stat-card:last-child {
-    border-bottom: none;
+  .draw-description {
+    display: none;
   }
 
   .stat-card h3 {
-    font-size: 30px;
+    font-size: 20px;
+  }
+}
+
+/* 很矮的横屏（横过来拿手机）：同样收紧，别让舞台只剩一条缝 */
+@media (max-height: 540px) {
+  .app-shell {
+    gap: 6px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .topbar {
+    padding-bottom: 6px;
+  }
+
+  .topbar .eyebrow,
+  .title-group p:not(.eyebrow) {
+    display: none;
+  }
+
+  .title-group h1 {
+    font-size: 16px;
+  }
+
+  .logo-button {
+    width: 32px;
+    height: 32px;
+  }
+
+  .quick-stats,
+  .scroll-hint,
+  .draw-description {
+    display: none;
+  }
+
+  .draw-stage {
+    padding: 8px 12px;
+  }
+
+  .marquee-shell {
+    height: 28px;
+  }
+
+  .marquee-track {
+    font-size: 20px;
+  }
+
+  .primary-button {
+    min-height: 38px;
+    font-size: 12.5px;
+  }
+
+  .board-page-side {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .panel-header {
+    padding-bottom: 6px;
+  }
+
+  .prize-strip {
+    margin-top: 6px;
+  }
+}
+
+/* 竖屏时奖品卡放宽一点，一屏能看到两张多 */
+@media (orientation: portrait) {
+  .prize-item {
+    aspect-ratio: 0.92;
+    max-width: 200px;
+  }
+
+  .prize-item h3 {
+    font-size: 13px;
+  }
+
+  .record-item p {
+    font-size: 11.5px;
+  }
+}
+
+/* 后台弹窗在窄屏下占满 */
+@media (max-width: 840px) {
+  .modal-overlay {
+    padding: 12px;
+  }
+
+  .modal-card {
+    padding: 22px 16px;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
   }
 
   .editor-top {
@@ -1828,40 +2106,17 @@ textarea {
     display: none;
   }
 
-  .table-row span {
-    display: block;
+  .admin-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .tab-button {
+    flex: none;
   }
 }
 
 @media (max-width: 560px) {
-  .draw-stage {
-    min-height: 470px;
-    padding: 18px 12px;
-  }
-
-  .draw-stage::before {
-    width: 380px;
-    height: 380px;
-  }
-
-  .draw-stage::after {
-    width: 280px;
-    height: 280px;
-  }
-
-  .draw-visual {
-    min-height: 380px;
-  }
-
-  .bubble-stage {
-    min-height: 320px;
-  }
-
-  .bubble-name {
-    font-size: 8px;
-    padding: 2px 6px;
-  }
-
   .draw-actions,
   .button-row,
   .admin-lock-row,
@@ -1870,42 +2125,31 @@ textarea {
     align-items: stretch;
   }
 
-  .primary-button,
-  .secondary-button,
-  .icon-button {
+  .draw-actions .primary-button,
+  .button-row .primary-button,
+  .button-row .secondary-button {
     width: 100%;
   }
 
-  .topbar-actions .icon-button {
-    width: auto;
-    min-width: 72px;
-  }
-
-  .primary-button {
-    min-height: 56px;
-  }
-
   .modal-card {
-    padding: 22px 16px;
+    padding: 20px 14px;
   }
 
   .result-card {
-    padding: 32px 18px 26px;
+    padding: 30px 16px 24px;
   }
 
   .result-card h2 {
-    font-size: clamp(34px, 10vw, 46px);
-  }
-
-  .prize-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: clamp(32px, 9vw, 44px);
   }
 
   .modal-close {
-    top: 10px;
-    right: 10px;
+    top: 8px;
+    right: 8px;
   }
 }
+
+
 
 /* ============================================================
    浅色主题（默认）· 米纸底 / 深金线 / 同一套版式

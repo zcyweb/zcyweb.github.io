@@ -25,10 +25,10 @@
     `);
 
   const DEFAULT_PRIZES = [
-    { id: createId(), name: "一等奖", image: "assets/prizes/1.jpg", quantity: 5, probability: 1 },
-    { id: createId(), name: "二等奖", image: "assets/prizes/2.jpg", quantity: 10, probability: 5 },
-    { id: createId(), name: "三等奖", image: "assets/prizes/3.jpg", quantity: 20, probability: 20 },
-    { id: createId(), name: "四等奖", image: "assets/prizes/4.jpg", quantity: 50, probability: 30 },
+    { id: createId(), name: "一等奖", image: "assets/prizes/1.jpg", thumb: "", quantity: 5, probability: 1 },
+    { id: createId(), name: "二等奖", image: "assets/prizes/2.jpg", thumb: "", quantity: 10, probability: 5 },
+    { id: createId(), name: "三等奖", image: "assets/prizes/3.jpg", thumb: "", quantity: 20, probability: 20 },
+    { id: createId(), name: "四等奖", image: "assets/prizes/4.jpg", thumb: "", quantity: 50, probability: 30 },
   ];
 
   const DEFAULT_STATE = {
@@ -61,16 +61,17 @@
     soundChip: document.getElementById("soundChip"),
     fullscreenButton: document.getElementById("fullscreenButton"),
     themeButton: document.getElementById("themeButton"),
+    board: document.getElementById("board"),
     drawStage: document.getElementById("drawStage"),
     prizeBubbleField: document.getElementById("prizeBubbleField"),
     drawPrizeName: document.getElementById("drawPrizeName"),
     drawNameTrack: document.getElementById("drawNameTrack"),
     drawDescription: document.getElementById("drawDescription"),
     startDrawButton: document.getElementById("startDrawButton"),
-    openAdminButton: document.getElementById("openAdminButton"),
     totalPrizeCount: document.getElementById("totalPrizeCount"),
     participantCount: document.getElementById("participantCount"),
     recordCount: document.getElementById("recordCount"),
+    recordTip: document.getElementById("recordTip"),
     prizeGrid: document.getElementById("prizeGrid"),
     recentRecords: document.getElementById("recentRecords"),
     resultModal: document.getElementById("resultModal"),
@@ -105,11 +106,6 @@
     importParticipantsButton: document.getElementById("importParticipantsButton"),
     clearParticipantsButton: document.getElementById("clearParticipantsButton"),
     participantTable: document.getElementById("participantTable"),
-    nextPrizeSelect: document.getElementById("nextPrizeSelect"),
-    nextParticipantSelect: document.getElementById("nextParticipantSelect"),
-    saveControlButton: document.getElementById("saveControlButton"),
-    clearControlButton: document.getElementById("clearControlButton"),
-    controlSummary: document.getElementById("controlSummary"),
     exportRecordsButton: document.getElementById("exportRecordsButton"),
     clearRecordsButton: document.getElementById("clearRecordsButton"),
     recordTable: document.getElementById("recordTable"),
@@ -133,6 +129,11 @@
   let prizeSecretClickCount = 0;
   let prizeSecretTargetId = "";
   let prizeSecretClickTimer = null;
+
+  /* 横屏两栏 / 竖屏两页：与 CSS 里的断点保持一致 */
+  const LAYOUT_MEDIA = window.matchMedia(
+    "(min-width: 900px) and (min-height: 500px) and (orientation: landscape)"
+  );
 
   /* ---------- 主题：默认浅色，可切深色 ---------- */
   const THEME_KEY = "luckyDrawProTheme_v1";
@@ -173,11 +174,10 @@
 
   function init() {
     applyTheme(currentTheme());
+    syncLayoutMode();
     bindEvents();
-    if (els.openAdminButton) {
-      els.openAdminButton.classList.add("hidden");
-    }
     renderAll();
+    upgradeLegacyThumbs();
   }
 
   // 窗口尺寸变化后按新尺寸重新撒气泡
@@ -190,6 +190,16 @@
     }, 180);
   }
 
+  /* ---------- 横屏两栏 / 竖屏两页：切换时把页面滚回第一页 ---------- */
+  function syncLayoutMode() {
+    const mode = LAYOUT_MEDIA.matches ? "grid" : "pager";
+    document.documentElement.dataset.layout = mode;
+    if (els.board) {
+      els.board.scrollTop = 0;
+    }
+    bubbleSignature = "";
+  }
+
   function bindEvents() {
     els.startDrawButton.addEventListener("click", startDraw);
     els.fullscreenButton.addEventListener("click", toggleFullscreen);
@@ -200,6 +210,12 @@
     els.logoButton.addEventListener("click", handleLogoSecretEntry);
     document.addEventListener("fullscreenchange", syncFullscreenButtonText);
     window.addEventListener("resize", handleStageResize);
+    window.addEventListener("orientationchange", () => setTimeout(syncLayoutMode, 260));
+    if (LAYOUT_MEDIA.addEventListener) {
+      LAYOUT_MEDIA.addEventListener("change", () => setTimeout(syncLayoutMode, 60));
+    } else if (LAYOUT_MEDIA.addListener) {
+      LAYOUT_MEDIA.addListener(() => setTimeout(syncLayoutMode, 60));
+    }
     // 舞台尺寸变化（字体加载、断点切换、侧栏重排）后按新尺寸重排气泡
     if (typeof ResizeObserver === "function") {
       new ResizeObserver(handleStageResize).observe(els.prizeBubbleField);
@@ -240,20 +256,84 @@
     els.importParticipantsButton.addEventListener("click", importParticipants);
     els.clearParticipantsButton.addEventListener("click", clearParticipants);
 
-    els.saveControlButton.addEventListener("click", saveControlSettings);
-    els.clearControlButton.addEventListener("click", clearControlSettings);
-
     els.exportRecordsButton.addEventListener("click", exportRecordsCsv);
     els.clearRecordsButton.addEventListener("click", clearRecords);
 
-    // 首页奖品列表：连续点击 5 次，下次抽奖必中该奖项
+    // 奖品展示：连续点击 5 次，下次抽奖必中该奖项
     els.prizeGrid.addEventListener("click", handlePrizeGridSecretClick);
+    bindStripScroll();
 
     // 图片管理
     if (els.imageManager) {
       els.imageManager.addEventListener("change", handleImageManagerChange);
       els.imageManager.addEventListener("click", handleImageManagerClick);
     }
+  }
+
+  /* ---------- 奖品条：鼠标拖动 + 滚轮横滑 ---------- */
+  function bindStripScroll() {
+    const strip = els.prizeGrid;
+    if (!strip) return;
+
+    let dragging = false;
+    let startX = 0;
+    let startLeft = 0;
+    let moved = 0;
+
+    strip.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "mouse" || event.button !== 0) return;
+      dragging = true;
+      moved = 0;
+      startX = event.clientX;
+      startLeft = strip.scrollLeft;
+      strip.classList.add("is-dragging");
+    });
+
+    strip.addEventListener("pointermove", (event) => {
+      if (!dragging) return;
+      const delta = event.clientX - startX;
+      moved = Math.max(moved, Math.abs(delta));
+      if (moved > 4) {
+        strip.scrollLeft = startLeft - delta;
+        event.preventDefault();
+      }
+    });
+
+    const stopDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      strip.classList.remove("is-dragging");
+    };
+
+    strip.addEventListener("pointerup", stopDrag);
+    strip.addEventListener("pointerleave", stopDrag);
+    strip.addEventListener("pointercancel", stopDrag);
+
+    // 拖动结束时不要误触发点击
+    strip.addEventListener(
+      "click",
+      (event) => {
+        if (moved > 6) {
+          event.stopPropagation();
+          event.preventDefault();
+          moved = 0;
+        }
+      },
+      true
+    );
+
+    // 横屏两栏时页面本身不滚动，滚轮直接变成横滑
+    strip.addEventListener(
+      "wheel",
+      (event) => {
+        if (document.documentElement.dataset.layout !== "grid") return;
+        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+        if (strip.scrollWidth <= strip.clientWidth + 2) return;
+        event.preventDefault();
+        strip.scrollLeft += event.deltaY;
+      },
+      { passive: false }
+    );
   }
 
   function loadState() {
@@ -288,15 +368,19 @@
         })).filter((item) => item.id && item.name)
       : [];
     merged.records = Array.isArray(input?.records)
-      ? input.records.map((item) => ({
-          id: createId(),
-          participantId: String(item.participantId || "").trim(),
-          participantName: String(item.participantName || "").trim(),
-          prizeId: String(item.prizeId || "").trim(),
-          prizeName: String(item.prizeName || "").trim(),
-          prizeImage: String(item.prizeImage || THANKS_IMAGE),
-          time: String(item.time || formatDate(new Date())),
-        }))
+      ? input.records.map((item) => {
+          const image = String(item.prizeImage || "");
+          return {
+            id: createId(),
+            participantId: String(item.participantId || "").trim(),
+            participantName: String(item.participantName || "").trim(),
+            prizeId: String(item.prizeId || "").trim(),
+            prizeName: String(item.prizeName || "").trim(),
+            // 记录里不再存 base64 大图，否则 localStorage 很快会被撑爆
+            prizeImage: image.indexOf("data:") === 0 ? "" : image,
+            time: String(item.time || formatDate(new Date())),
+          };
+        })
       : [];
     merged.control = Object.assign(
       { nextPrizeId: "", nextParticipantId: "" },
@@ -307,10 +391,14 @@
   }
 
   function normalizePrize(item, index) {
+    const image = String(item?.image || getDefaultPrizeImage(index));
+    const thumb = String(item?.thumb || "");
     return {
       id: String(item?.id || createId()),
       name: String(item?.name || `奖项 ${index + 1}`),
-      image: String(item?.image || getDefaultPrizeImage(index)),
+      image,
+      // 老数据没有缩略图时先留空，启动后会自动补一张
+      thumb: thumb || (image.indexOf("data:") === 0 ? "" : image),
       quantity: toSafeNumber(item?.quantity, 0),
       probability: toSafeNumber(item?.probability, 0),
     };
@@ -346,7 +434,8 @@
       return true;
     } catch (error) {
       console.error("保存失败", error);
-      showToast("保存失败，请检查浏览器本地存储权限。");
+      const quota = error && (error.name === "QuotaExceededError" || error.code === 22);
+      showToast(quota ? "本地存储空间已满，请少传几张图片或先导出记录。" : "保存失败，请检查浏览器本地存储权限。");
       return false;
     }
   }
@@ -359,8 +448,6 @@
     renderPrizeEditor();
     renderParticipantTable();
     renderRecordTable();
-    renderControlOptions();
-    renderControlSummary();
     renderImageManager();
     updateProbabilitySummary();
     resetDrawPreview();
@@ -391,32 +478,42 @@
       return;
     }
 
+    const armedId = state.control.nextPrizeId || "";
+    // 重绘不要把已经滑到的位置丢掉
+    const keepScroll = els.prizeGrid.scrollLeft;
+
     els.prizeGrid.innerHTML = state.prizes.map((prize) => {
       const displayName = getPrizeDisplayName(prize);
       const modeInfo = state.settings.mode === "quantity"
-        ? `剩余数量：${prize.quantity}`
-        : `中奖概率：${formatPercent(prize.probability)}`;
+        ? `剩 ${prize.quantity}`
+        : formatPercent(prize.probability);
       const thumb = hasPrizeImage(prize)
-        ? `<img src="${escapeHtml(prize.image)}" alt="${escapeHtml(displayName)}">`
+        ? `<img src="${escapeHtml(getPrizeThumb(prize))}" alt="${escapeHtml(displayName)}" loading="lazy" decoding="async">`
         : `<div class="prize-thumb-text">${escapeHtml(displayName)}</div>`;
 
       return `
-        <article class="prize-item" data-id="${escapeHtml(prize.id)}">
+        <article class="prize-item${hasPrizeImage(prize) ? "" : " is-text"}${armedId && armedId === prize.id ? " is-armed" : ""}" data-id="${escapeHtml(prize.id)}">
           ${thumb}
           <h3>${escapeHtml(displayName)}</h3>
           <p class="prize-meta">${modeInfo}</p>
         </article>
       `;
     }).join("");
+
+    // 还原位置时不要走平滑滚动，否则会看到一次回弹
+    els.prizeGrid.style.scrollBehavior = "auto";
+    els.prizeGrid.scrollLeft = keepScroll;
+    els.prizeGrid.style.scrollBehavior = "";
   }
 
   function renderRecentRecords() {
-    const records = [...state.records].slice(-5).reverse();
-
-    if (!records.length) {
+    if (!state.records.length) {
       els.recentRecords.innerHTML = `<div class="data-empty">暂无中奖记录，现场点击“开始抽奖”后会自动生成。</div>`;
       return;
     }
+
+    // 最新的在最上面，整块区域可以上下滑动看全部记录
+    const records = [...state.records].reverse().slice(0, 200);
 
     els.recentRecords.innerHTML = records.map((record) => {
       const participantText = record.participantName
@@ -441,6 +538,9 @@
     els.totalPrizeCount.textContent = String(totalPrizeCount);
     els.participantCount.textContent = String(state.participants.length);
     els.recordCount.textContent = String(state.records.length);
+    if (els.recordTip) {
+      els.recordTip.textContent = `${state.records.length} 条`;
+    }
   }
 
   function renderBubbleField() {
@@ -464,6 +564,7 @@
       prize.id,
       getPrizeDisplayName(prize),
       prize.image,
+      getPrizeThumb(prize),
       getBubbleCountInfo(prize).text,
     ].join("\u0001")).join("\u0002");
 
@@ -474,18 +575,18 @@
         const name = getPrizeDisplayName(prize);
         const countInfo = getBubbleCountInfo(prize);
         const textMode = !hasPrizeImage(prize);
-        const font = Math.round(layout.size * (name.length > 10 ? 0.13 : name.length > 6 ? 0.155 : 0.2));
+        const font = bubbleFontSize(name, layout.size);
 
         return `
         <div
           class="prize-bubble${textMode ? " is-text" : ""}"
           data-id="${escapeHtml(prize.id)}"
-          style="--bubble-size:${layout.size}px; --bubble-font:${Math.max(12, font)}px; --bubble-left:${layout.left}%; --bubble-top:${layout.top}%; --float-duration:${layout.duration}s; --float-delay:${layout.delay}s; --drift-x:${layout.dx}px; --drift-y:${layout.dy}px;"
+          style="--bubble-size:${layout.size}px; --bubble-font:${font}px; --bubble-left:${layout.left}%; --bubble-top:${layout.top}%; --float-duration:${layout.duration}s; --float-delay:${layout.delay}s; --drift-x:${layout.dx}px; --drift-y:${layout.dy}px;"
         >
           <span class="bubble-count ${countInfo.className}">${escapeHtml(countInfo.text)}</span>
           ${textMode
             ? `<span class="bubble-text">${escapeHtml(name)}</span>`
-            : `<img src="${escapeHtml(prize.image)}" alt="${escapeHtml(name)}"><span class="bubble-name">${escapeHtml(name)}</span>`}
+            : `<img src="${escapeHtml(getPrizeThumb(prize))}" alt="${escapeHtml(name)}" draggable="false"><span class="bubble-name">${escapeHtml(name)}</span>`}
         </div>
       `;
       }).join("");
@@ -507,6 +608,16 @@
     );
   }
 
+  // 按气泡直径和奖名字数算字号，保证名字不折行、不出圈
+  function bubbleFontSize(name, size) {
+    const maxTextW = Math.max(20, size - 12 - 2 - 8); // 气泡内边距 6 + 描边 1 + 文字内边距 4
+    const lines = name.length <= 5 ? 1 : 2;
+    const perLine = Math.ceil(name.length / lines);
+    const fit = Math.floor(maxTextW / (Math.max(1, perLine) * 1.06));
+    const cap = Math.round(size * 0.24);
+    return Math.max(10, Math.min(fit, cap));
+  }
+
   function renderPrizeEditor() {
     if (!state.prizes.length) {
       els.prizeEditorList.innerHTML = `<div class="data-empty">暂无奖项，点击“新增奖项”开始配置。</div>`;
@@ -516,7 +627,7 @@
     els.prizeEditorList.innerHTML = state.prizes.map((prize, index) => `
       <article class="editor-card" data-id="${escapeHtml(prize.id)}">
         <div class="editor-top">
-          <img src="${escapeHtml(prize.image)}" alt="${escapeHtml(getPrizeDisplayName(prize))}">
+          <img src="${escapeHtml(getPrizeThumb(prize))}" alt="${escapeHtml(getPrizeDisplayName(prize))}">
           <div class="table-grid">
             <h3 class="editor-title">${escapeHtml(getPrizeDisplayName(prize))}</h3>
             <div class="form-grid">
@@ -612,21 +723,6 @@
     `;
   }
 
-  function renderControlOptions() {
-    const prizeOptions = ['<option value="">随机抽取</option>']
-      .concat(state.prizes.map((prize) => `<option value="${escapeAttribute(prize.id)}">${escapeHtml(getPrizeDisplayName(prize))}</option>`))
-      .join("");
-
-    const participantOptions = ['<option value="">随机人员</option>']
-      .concat(state.participants.map((person) => `<option value="${escapeAttribute(person.id)}">${escapeHtml(person.id)} - ${escapeHtml(person.name)}</option>`))
-      .join("");
-
-    els.nextPrizeSelect.innerHTML = prizeOptions;
-    els.nextParticipantSelect.innerHTML = participantOptions;
-    els.nextPrizeSelect.value = state.control.nextPrizeId || "";
-    els.nextParticipantSelect.value = state.control.nextParticipantId || "";
-  }
-
   function getBubbleCountInfo(prize) {
     if (state.settings.mode === "quantity") {
       const qty = toSafeNumber(prize.quantity, 0);
@@ -659,13 +755,22 @@
     prizeSecretClickTimer = setTimeout(() => {
       prizeSecretClickCount = 0;
       prizeSecretTargetId = "";
-    }, 2000);
+    }, 2200);
 
     if (prizeSecretClickCount >= 5) {
       prizeSecretClickCount = 0;
       prizeSecretTargetId = "";
+      // 不弹提示、不写后台，只有点的人自己知道
       state.control.nextPrizeId = prizeId;
+      saveState();
+      renderPrizeGrid();
     }
+  }
+
+  // 缩略图优先：气泡、奖品卡、记录都用小图，避免反复解码大图
+  function getPrizeThumb(prize) {
+    if (!prize) return "";
+    return prize.thumb || prize.image;
   }
 
   function renderImageManager() {
@@ -684,7 +789,7 @@
 
     const prizeCards = state.prizes.map((prize) => `
       <article class="image-card${hasPrizeImage(prize) ? "" : " is-placeholder"}" data-type="prize" data-id="${escapeHtml(prize.id)}">
-        <img src="${escapeHtml(prize.image)}" alt="${escapeHtml(getPrizeDisplayName(prize))}">
+        <img src="${escapeHtml(getPrizeThumb(prize))}" alt="${escapeHtml(getPrizeDisplayName(prize))}">
         <h4>${escapeHtml(getPrizeDisplayName(prize))}</h4>
         <div class="image-card-actions">
           <label>上传替换<input type="file" accept="image/*" data-action="upload-prize"></label>
@@ -705,16 +810,20 @@
     const card = input.closest(".image-card");
     if (!card) return;
 
-    const dataUrl = await readFileAsDataUrl(input.files[0]);
     const action = input.dataset.action;
+    const file = input.files[0];
 
     if (action === "upload-logo") {
-      state.settings.logo = dataUrl;
+      state.settings.logo = await buildSingleImage(file, 360, 0.86, true);
     }
 
     if (action === "upload-prize") {
       const prize = state.prizes.find((item) => item.id === card.dataset.id);
-      if (prize) prize.image = dataUrl;
+      if (prize) {
+        const set = await buildPrizeImageSet(file);
+        prize.image = set.image;
+        prize.thumb = set.thumb;
+      }
     }
 
     saveState();
@@ -744,6 +853,7 @@
       const index = state.prizes.findIndex((item) => item.id === card.dataset.id);
       if (index !== -1) {
         state.prizes[index].image = getDefaultPrizeImage(index);
+        state.prizes[index].thumb = state.prizes[index].image;
         saveState();
         renderAll();
         showToast("奖品图片已恢复默认。");
@@ -755,20 +865,12 @@
       const index = state.prizes.findIndex((item) => item.id === card.dataset.id);
       if (index !== -1) {
         state.prizes[index].image = THANKS_IMAGE;
+        state.prizes[index].thumb = THANKS_IMAGE;
         saveState();
         renderAll();
         showToast("奖品图片已清除。");
       }
     }
-  }
-
-  function renderControlSummary() {
-    const selectedPrize = state.prizes.find((item) => item.id === state.control.nextPrizeId);
-    const prizeName = selectedPrize ? getPrizeDisplayName(selectedPrize) : "未指定";
-    const participant = state.participants.find((item) => item.id === state.control.nextParticipantId);
-    const participantText = participant ? `${participant.name}（${participant.id}）` : "未指定";
-
-    els.controlSummary.textContent = `下一次抽奖：奖项 ${prizeName}，人员 ${participantText}。`;
   }
 
   function updateProbabilitySummary() {
@@ -863,8 +965,12 @@
   }
 
   async function saveSettings() {
-    const nextLogo = els.settingLogo.files[0] ? await readFileAsDataUrl(els.settingLogo.files[0]) : state.settings.logo;
-    const nextBackground = els.settingBackground.files[0] ? await readFileAsDataUrl(els.settingBackground.files[0]) : state.settings.background;
+    const nextLogo = els.settingLogo.files[0]
+      ? await buildSingleImage(els.settingLogo.files[0], 360, 0.86, true)
+      : state.settings.logo;
+    const nextBackground = els.settingBackground.files[0]
+      ? await buildSingleImage(els.settingBackground.files[0], 1600, 0.8, false)
+      : state.settings.background;
 
     state.settings.title = cleanText(els.settingTitle.value, DEFAULT_STATE.settings.title);
     state.settings.subtitle = cleanText(els.settingSubtitle.value, DEFAULT_STATE.settings.subtitle);
@@ -896,6 +1002,7 @@
       id: createId(),
       name: `新奖项 ${state.prizes.length + 1}`,
       image: getDefaultPrizeImage(state.prizes.length),
+      thumb: "",
       quantity: 0,
       probability: 0,
     });
@@ -935,8 +1042,6 @@
 
     renderPrizeGrid();
     renderStats();
-    renderControlOptions();
-    renderControlSummary();
     updateProbabilitySummary();
     resetDrawPreview();
   }
@@ -950,7 +1055,9 @@
     const prize = state.prizes.find((item) => item.id === card.dataset.id);
     if (!prize) return;
 
-    prize.image = await readFileAsDataUrl(event.target.files[0]);
+    const set = await buildPrizeImageSet(event.target.files[0]);
+    prize.image = set.image;
+    prize.thumb = set.thumb;
     saveState();
     renderAll();
     showToast("奖品图片已更新。");
@@ -985,6 +1092,7 @@
 
     if (action === "reset-image") {
       state.prizes[index].image = getDefaultPrizeImage(index);
+      state.prizes[index].thumb = state.prizes[index].image;
     }
 
     const saved = saveState({ validatePrizeProbability: true });
@@ -1029,23 +1137,6 @@
     saveState();
     renderAll();
     showToast("人员名单已清空。");
-  }
-
-  function saveControlSettings() {
-    state.control.nextPrizeId = els.nextPrizeSelect.value;
-    state.control.nextParticipantId = els.nextParticipantSelect.value;
-    saveState();
-    renderControlSummary();
-    showToast("高级控制已保存。");
-  }
-
-  function clearControlSettings() {
-    state.control.nextPrizeId = "";
-    state.control.nextParticipantId = "";
-    saveState();
-    renderControlOptions();
-    renderControlSummary();
-    showToast("指定设置已清除。");
   }
 
   function clearRecords() {
@@ -1140,9 +1231,8 @@
   function resolveFinalPrize() {
     const forcedPrize = state.prizes.find((item) => item.id === state.control.nextPrizeId);
     if (forcedPrize) {
-      if (state.settings.mode === "quantity" && forcedPrize.quantity <= 0) {
-        showToast("指定奖项数量为 0，已自动忽略。");
-      } else {
+      // 指定奖项还有库存就直接给，没有就静默走正常随机（不提示，避免暴露）
+      if (state.settings.mode !== "quantity" || forcedPrize.quantity > 0) {
         return forcedPrize;
       }
     }
@@ -1287,7 +1377,8 @@
       participantName: person?.name || "",
       prizeId: prize.id,
       prizeName: getPrizeDisplayName(prize),
-      prizeImage: prize.image,
+      // 只存路径，不存 base64，记录再多也不会撑爆存储
+      prizeImage: isPlaceholderImage(prize.image) || prize.image.indexOf("data:") === 0 ? "" : prize.image,
       time: formatDate(new Date()),
     };
 
@@ -1308,13 +1399,23 @@
     }
   }
 
+  function resolveRecordImage(record) {
+    if (!record) return "";
+    if (record.prizeId === "thanks") return THANKS_IMAGE;
+    const prize = state.prizes.find((item) => item.id === record.prizeId);
+    if (prize && hasPrizeImage(prize)) return prize.image;
+    if (record.prizeImage && !isPlaceholderImage(record.prizeImage)) return record.prizeImage;
+    return "";
+  }
+
   function openResultModal(record) {
     els.resultPrizeName.textContent = record.prizeName;
-    const textMode = isPlaceholderImage(record.prizeImage);
+    const image = resolveRecordImage(record);
+    const textMode = !image;
     const card = els.resultModal.querySelector(".result-card");
     if (card) card.classList.toggle("is-text", textMode);
     if (!textMode) {
-      els.resultPrizeImage.src = record.prizeImage;
+      els.resultPrizeImage.src = image;
     } else {
       els.resultPrizeImage.removeAttribute("src");
     }
@@ -1423,8 +1524,9 @@
     return !!prize && !isPlaceholderImage(prize.image);
   }
 
-  // 在整块舞台里随机撒气泡：先试各种列数，挑气泡最大的排法，
-  // 再在每个格子里大幅抖动，所以既铺得开（不会只剩中间一圈），也不会排成整齐方阵
+  // 在整块舞台里随机撒气泡：先试各种列数，挑气泡最大的排法；
+  // 每个气泡只在自己格子里小幅抖动，间距紧时漂移量自动收小，
+  // 所以既铺得开（不会只剩中间一圈），也不会互相压住
   function computeBubbleLayouts(count, width, height) {
     const rnd = seededRandom(count * 977 + 31);
     let cols = 1;
@@ -1434,9 +1536,9 @@
     for (let candidate = 1; candidate <= count; candidate++) {
       const candidateRows = Math.ceil(count / candidate);
       const candidateSize = Math.min(
-        (width / candidate) * 0.84,
-        (height / candidateRows) * 0.84,
-        176
+        width / candidate - 10,
+        height / candidateRows - 10,
+        200
       );
       if (candidateSize > size) {
         size = candidateSize;
@@ -1445,7 +1547,7 @@
       }
     }
 
-    size = Math.max(64, Math.round(size));
+    size = Math.max(46, Math.round(size));
     const cellH = height / rows;
     const layouts = [];
     const placed = [];
@@ -1455,37 +1557,52 @@
       const col = index % cols;
       const inRow = Math.min(cols, count - row * cols);
       const cellW = width / inRow;
-      const bubbleSize = Math.round(size * (0.9 + rnd() * 0.2));
+      const bubbleSize = Math.round(size * (0.94 + rnd() * 0.12));
       const radius = bubbleSize / 2;
-      const dx = Math.round((rnd() - 0.5) * 44);   // 横向漂移
-      const dy = Math.round((rnd() - 0.5) * 34);   // 纵向漂移
+
+      // 格子剩下的空隙决定能抖多少、能漂多远
+      const slackX = Math.max(2, (cellW - bubbleSize) / 2);
+      const slackY = Math.max(2, (cellH - bubbleSize) / 2);
+      const dx = Math.round((rnd() - 0.5) * 2 * Math.min(20, Math.max(3, slackX * 0.9)));
+      const dy = Math.round((rnd() - 0.5) * 2 * Math.min(16, Math.max(3, slackY * 0.9)));
       // 留出漂移量，气泡漂到最远处也不会被舞台边缘裁掉
-      const padX = radius + Math.abs(dx) + 14;
-      const padY = radius + Math.abs(dy) + 14;
+      const padX = radius + Math.abs(dx) + 8;
+      const padY = radius + Math.abs(dy) + 8;
 
-      let cx = cellW * (col + 0.5) + (rnd() - 0.5) * cellW * 0.5;
-      let cy = cellH * (row + 0.5) + (rnd() - 0.5) * cellH * 0.46;
+      let cx = cellW * (col + 0.5) + (rnd() - 0.5) * slackX * 1.3;
+      let cy = cellH * (row + 0.5) + (rnd() - 0.5) * slackY * 1.3;
 
-      // 轻微避让：和已经放下的气泡压在一起就往外推一点，避免奖名被完全盖住
-      for (let pass = 0; pass < 9; pass++) {
+      // 避让：和已经放下的气泡压在一起就往外推；每一轮都顺手拉回边界内，
+      // 否则贴边被裁回来时又会压到邻居
+      const minX = width - padX > padX ? padX : width / 2;
+      const maxX = width - padX > padX ? width - padX : width / 2;
+      const minY = height - padY > padY ? padY : height / 2;
+      const maxY = height - padY > padY ? height - padY : height / 2;
+
+      for (let pass = 0; pass < 30; pass++) {
         let moved = false;
         placed.forEach((item) => {
           const offsetX = cx - item.x;
           const offsetY = cy - item.y;
           const distance = Math.hypot(offsetX, offsetY) || 0.01;
-          const minDistance = (item.radius + radius) * 0.97;
+          const minDistance = item.radius + radius + 4;
           if (distance < minDistance) {
-            const push = (minDistance - distance) / 2 + 1;
+            const push = (minDistance - distance) / 2 + 0.5;
             cx += (offsetX / distance) * push;
             cy += (offsetY / distance) * push;
             moved = true;
           }
         });
+        const clampedX = clamp(cx, minX, maxX);
+        const clampedY = clamp(cy, minY, maxY);
+        if (clampedX !== cx || clampedY !== cy) moved = true;
+        cx = clampedX;
+        cy = clampedY;
         if (!moved) break;
       }
 
-      const safeX = width - padX > padX ? clamp(cx, padX, width - padX) : width / 2;
-      const safeY = height - padY > padY ? clamp(cy, padY, height - padY) : height / 2;
+      const safeX = cx;
+      const safeY = cy;
       placed.push({ x: safeX, y: safeY, radius });
 
       layouts.push({
@@ -1549,13 +1666,102 @@
     return `"${String(value ?? "").replace(/"/g, '""')}"`;
   }
 
-  async function readFileAsDataUrl(file) {
+  /* ---------- 图片压缩：上传时直接生成「展示图 + 缩略图」 ----------
+     原图动辄几 MB，直接塞进 localStorage 会超限、解码也会卡；
+     这里按最长边缩放后转成 webp，舞台和奖品条只加载小图。 */
+  const IMAGE_MAIN_EDGE = 1000;
+  const IMAGE_THUMB_EDGE = 380;
+
+  function loadImageSource(file) {
     return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ""));
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => resolve({ source: img, release: () => URL.revokeObjectURL(url) });
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("decode failed"));
+      };
+      img.src = url;
     });
+  }
+
+  function loadDataUrlImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+
+  function drawToDataUrl(source, maxEdge, quality, preferAlpha) {
+    const width = source.width || source.naturalWidth || 1;
+    const height = source.height || source.naturalHeight || 1;
+    const scale = Math.min(1, maxEdge / Math.max(width, height));
+    const w = Math.max(1, Math.round(width * scale));
+    const h = Math.max(1, Math.round(height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(source, 0, 0, w, h);
+
+    let out = canvas.toDataURL(preferAlpha ? "image/webp" : "image/jpeg", quality);
+    // 个别老浏览器不支持 webp 编码，带透明的图退回 png，避免变成黑底
+    if (preferAlpha && out.indexOf("data:image/webp") !== 0) {
+      out = canvas.toDataURL("image/png");
+    }
+    return out;
+  }
+
+  async function buildPrizeImageSet(file) {
+    const { source, release } = await loadImageSource(file);
+    try {
+      return {
+        image: drawToDataUrl(source, IMAGE_MAIN_EDGE, 0.84, false),
+        thumb: drawToDataUrl(source, IMAGE_THUMB_EDGE, 0.78, false),
+      };
+    } finally {
+      release();
+    }
+  }
+
+  async function buildSingleImage(file, maxEdge, quality, preferAlpha) {
+    const { source, release } = await loadImageSource(file);
+    try {
+      return drawToDataUrl(source, maxEdge, quality, preferAlpha);
+    } finally {
+      release();
+    }
+  }
+
+  // 老数据里只有大图没有缩略图：启动后悄悄补一张，之后就不用再解码大图了
+  async function upgradeLegacyThumbs() {
+    const targets = state.prizes.filter(
+      (prize) => prize.image.indexOf("data:") === 0 && !prize.thumb
+    );
+    if (!targets.length) return;
+
+    let changed = false;
+    for (const prize of targets) {
+      try {
+        const img = await loadDataUrlImage(prize.image);
+        prize.thumb = drawToDataUrl(img, IMAGE_THUMB_EDGE, 0.78, false);
+        changed = true;
+      } catch (error) {
+        // 解不出来就继续用大图，不影响使用
+      }
+    }
+
+    if (changed) {
+      saveState();
+      bubbleSignature = "";
+      renderPrizeGrid();
+      renderBubbleField();
+    }
   }
 
   async function readFileAsText(file) {

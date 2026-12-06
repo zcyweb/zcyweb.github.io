@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#f3f0e8">
@@ -22,15 +22,15 @@
   <div class="background-mask"></div>
 
   <div class="app-shell">
-    <header class="topbar glass-card">
+    <header class="topbar">
       <div class="brand">
         <button class="logo-button" id="logoButton" type="button" aria-label="点击 Logo 进入后台">
           <img id="mainLogo" src="assets/logo/logo.png" alt="活动 Logo">
         </button>
         <div class="title-group">
           <p class="eyebrow">达州市耀华中学</p>
-          <h1 id="activityTitle">幸运抽奖活动</h1>
-          <p id="activitySubtitle">开始你的幸运抽奖吧</p>
+          <h1 id="activityTitle">学生自助抽奖</h1>
+          <p id="activitySubtitle">选好奖项，点击开始，让幸运发生。</p>
         </div>
       </div>
 
@@ -42,85 +42,81 @@
       </div>
     </header>
 
-    <main class="main-layout">
-      <section class="stage-panel glass-card">
-        <div class="stage-header">
-          <div>
-            <p class="section-label">抽奖舞台</p>
-            <h2>今天，谁是幸运儿</h2>
-          </div>
-          <div class="live-badge">
-            <span class="live-dot"></span>
-            <span>LIVE</span>
-          </div>
-        </div>
+    <main class="board" id="board">
+      <!-- 第一屏：抽奖舞台 -->
+      <section class="board-page board-page-draw">
+        <div class="stage-panel">
+          <div class="draw-stage" id="drawStage">
+            <div class="glow-ring glow-ring-1"></div>
+            <div class="glow-ring glow-ring-2"></div>
+            <span class="stage-corners" aria-hidden="true"></span>
+            <div class="stage-tag"><span class="live-dot"></span><span>LIVE</span></div>
 
-        <div class="draw-stage" id="drawStage">
-          <div class="glow-ring glow-ring-1"></div>
-          <div class="glow-ring glow-ring-2"></div>
-
-          <div class="draw-visual">
             <div class="bubble-stage">
               <div class="bubble-field" id="prizeBubbleField"></div>
             </div>
+
             <div class="draw-copy">
               <p class="draw-caption">即将揭晓</p>
               <div class="marquee-shell">
-              <div class="marquee-track" id="drawNameTrack">
+                <div class="marquee-track" id="drawNameTrack">
                   <span id="drawPrizeName">等待开奖</span>
-              </div>
+                </div>
               </div>
               <p class="draw-description" id="drawDescription">点击下方按钮，开始本轮抽奖。</p>
             </div>
+
+            <div class="draw-actions">
+              <button class="primary-button" id="startDrawButton" type="button">
+                <span class="button-glow"></span>
+                <span>开始抽奖</span>
+              </button>
+            </div>
           </div>
 
-          <div class="draw-actions">
-            <button class="primary-button" id="startDrawButton" type="button">
-              <span class="button-glow"></span>
-              <span>开始抽奖</span>
-            </button>
-            <button class="secondary-button" id="openAdminButton" type="button">后台管理</button>
+          <div class="quick-stats">
+            <article class="stat-card">
+              <p>奖项总数</p>
+              <h3 id="totalPrizeCount">0</h3>
+            </article>
+            <article class="stat-card">
+              <p>人员数量</p>
+              <h3 id="participantCount">0</h3>
+            </article>
+            <article class="stat-card">
+              <p>中奖记录</p>
+              <h3 id="recordCount">0</h3>
+            </article>
           </div>
         </div>
 
-        <div class="quick-stats">
-          <article class="stat-card">
-            <p>奖项总数</p>
-            <h3 id="totalPrizeCount">0</h3>
-          </article>
-          <article class="stat-card">
-            <p>人员数量</p>
-            <h3 id="participantCount">0</h3>
-          </article>
-          <article class="stat-card">
-            <p>中奖记录</p>
-            <h3 id="recordCount">0</h3>
-          </article>
-        </div>
+        <p class="scroll-hint" aria-hidden="true">下滑查看奖品与中奖记录<i></i></p>
       </section>
 
-      <aside class="sidebar-panel">
-        <section class="glass-card panel-card">
+      <!-- 第二屏：奖品展示 + 中奖记录 -->
+      <section class="board-page board-page-side">
+        <section class="panel-card prize-panel">
           <div class="panel-header">
             <div>
               <p class="section-label">奖品总览</p>
               <h2>奖项展示</h2>
             </div>
-            <p class="panel-tip">图片可在后台替换</p>
+            <p class="panel-tip">左右滑动</p>
           </div>
-          <div class="prize-grid" id="prizeGrid"></div>
+          <div class="prize-strip" id="prizeGrid"></div>
         </section>
 
-        <section class="glass-card panel-card">
+        <section class="panel-card record-panel">
           <div class="panel-header">
             <div>
               <p class="section-label">最近结果</p>
-              <h2>中奖信息</h2>
+              <h2>中奖记录</h2>
             </div>
+            <p class="panel-tip" id="recordTip">0 条</p>
           </div>
           <div class="recent-records" id="recentRecords"></div>
         </section>
-      </aside>
+      </section>
     </main>
   </div>
 
@@ -164,7 +160,6 @@
           <button class="tab-button" data-tab="prizes" type="button">奖项管理</button>
           <button class="tab-button" data-tab="participants" type="button">人员名单</button>
           <button class="tab-button" data-tab="images" type="button">图片管理</button>
-          <button class="tab-button" data-tab="control" type="button">高级控制</button>
           <button class="tab-button" data-tab="records" type="button">中奖记录</button>
         </nav>
 
@@ -252,28 +247,6 @@
               <p>上传、替换或删除奖品图片。也可直接替换 assets/prizes/ 目录下的文件。</p>
             </div>
             <div class="image-manager" id="imageManager"></div>
-          </section>
-
-          <section class="admin-panel" data-panel="control">
-            <div class="control-section">
-              <h3 class="control-section-title">指定中奖</h3>
-              <div class="form-grid">
-                <label class="field">
-                  <span>指定下一次中奖奖项</span>
-                  <select id="nextPrizeSelect"></select>
-                </label>
-                <label class="field">
-                  <span>指定下一次中奖人员</span>
-                  <select id="nextParticipantSelect"></select>
-                </label>
-              </div>
-            </div>
-
-            <div class="button-row">
-              <button class="primary-button compact" id="saveControlButton" type="button">保存高级控制</button>
-              <button class="secondary-button compact" id="clearControlButton" type="button">清除指定设置</button>
-            </div>
-            <div class="control-summary" id="controlSummary"></div>
           </section>
 
           <section class="admin-panel" data-panel="records">
