@@ -473,9 +473,41 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   .app{grid-template-columns:212px minmax(0,1fr)}
   .rail-right{display:none}
 }
+/* 窄屏：左栏变成可呼出的抽屉，而不是直接消失 */
+.mobile-rail-toggle,.rail-shade,.rail-close{display:none}
 @media (max-width:900px){
   .app{grid-template-columns:minmax(0,1fr)}
-  .rail-left{display:none}
+  .mobile-rail-toggle{
+    display:inline-flex;align-items:center;gap:8px;
+    position:fixed;left:14px;top:14px;z-index:32;
+    height:38px;padding:0 15px;border-radius:999px;
+    border:1px solid var(--line2);background:var(--card);
+    color:var(--ink);font-size:13px;letter-spacing:.08em;cursor:pointer;
+    box-shadow:0 10px 30px rgba(0,0,0,.28);
+  }
+  .rail-shade{
+    display:block;position:fixed;inset:0;z-index:35;
+    background:rgba(0,0,0,.56);opacity:0;pointer-events:none;
+    transition:opacity .28s;
+  }
+  body.rail-open .rail-shade{opacity:1;pointer-events:auto}
+  .rail-left{
+    position:fixed;left:0;top:0;bottom:0;z-index:40;
+    width:min(86vw,330px);gap:14px;padding:18px 16px 24px;
+    overflow-y:auto;border-right:1px solid var(--line2);
+    background:var(--bg);box-shadow:18px 0 50px rgba(0,0,0,.45);
+    transform:translateX(-104%);
+    transition:transform .28s cubic-bezier(.2,.8,.2,1);
+  }
+  body.rail-open .rail-left{transform:translateX(0)}
+  .rail-close{
+    display:grid;place-items:center;position:absolute;right:12px;top:10px;z-index:2;
+    width:32px;height:32px;border-radius:50%;border:1px solid var(--line2);
+    background:transparent;color:var(--ink2);font-size:20px;line-height:1;cursor:pointer;
+  }
+  .brand{padding-right:34px}
+  .rail-foot{margin-top:26px}
+  .key-hint{display:none}
 }
 </style>
 </head>
@@ -485,8 +517,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
 <div class="app">
   <canvas id="fireworks"></canvas>
+  <button id="btnMobileRail" class="mobile-rail-toggle" aria-label="打开奖项与设置菜单" aria-expanded="false">☰ 奖项菜单</button>
+  <div id="railShade" class="rail-shade" aria-hidden="true"></div>
   <!-- 左栏：奖项阶梯 + 入口 -->
   <aside class="rail rail-left">
+    <button id="btnRailClose" class="rail-close" aria-label="关闭菜单">×</button>
     <div class="brand">
       <div class="brand-mark"><img src="img/logo.png" alt="达州市耀华中学" onerror="this.style.display='none';this.parentNode.classList.add('is-fallback')"></div>
       <div>
@@ -2845,6 +2880,21 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       if (!e.target.closest('.menu-wrap')) setMoreOpen(false);
     });
   }
+  /* 窄屏抽屉：奖项菜单在手机上也能打开 */
+  function setRailOpen(open) {
+    document.body.classList.toggle('rail-open', !!open);
+    var t = $('#btnMobileRail');
+    if (t) t.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  $('#btnMobileRail').addEventListener('click', function () {
+    setRailOpen(!document.body.classList.contains('rail-open'));
+  });
+  $('#btnRailClose').addEventListener('click', function () { setRailOpen(false); });
+  $('#railShade').addEventListener('click', function () { setRailOpen(false); });
+  $('#roundLadder').addEventListener('click', function (e) {
+    if (e.target.closest('.ladder-row')) setRailOpen(false);
+  });
+
   $('#btnDraw').addEventListener('click', toggleDraw);
   $('#btnNextRound').addEventListener('click', nextRound);
   $('#btnPrevRound').addEventListener('click', prevRound);
@@ -2910,6 +2960,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     }
     if (moreMenu && !moreMenu.classList.contains('hidden')) {
       if (e.key === 'Escape') { setMoreOpen(false); return; }
+    }
+    if (document.body.classList.contains('rail-open')) {
+      if (e.key === 'Escape') { setRailOpen(false); return; }
     }
     var tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
@@ -3055,6 +3108,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       return;
     }
     disarmAdmin();
+    setRailOpen(false);
     unlocked = true;
     showAdmin();
   });
