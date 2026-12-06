@@ -62,18 +62,13 @@
           <div class="draw-visual">
             <div class="bubble-stage">
               <div class="bubble-field" id="prizeBubbleField"></div>
-              <div class="focus-bubble-shell">
-                <div class="draw-image-shell focus-bubble">
-                  <img id="drawImage" src="assets/prizes/1.jpg" alt="当前抽奖奖品">
-                </div>
-              </div>
             </div>
             <div class="draw-copy">
               <p class="draw-caption">即将揭晓</p>
               <div class="marquee-shell">
-                <div class="marquee-track" id="drawNameTrack">
-                  <span id="drawPrizeName">一等奖</span>
-                </div>
+              <div class="marquee-track" id="drawNameTrack">
+                  <span id="drawPrizeName">等待开奖</span>
+              </div>
               </div>
               <p class="draw-description" id="drawDescription">点击下方按钮，开始本轮抽奖。</p>
             </div>
@@ -135,7 +130,7 @@
       <div class="confetti-layer" id="confettiLayer"></div>
       <p class="section-label">抽奖结果</p>
       <h2 id="resultPrizeName">一等奖</h2>
-      <div class="result-image-shell">
+      <div class="result-image-shell" id="resultImageShell">
         <img id="resultPrizeImage" src="assets/prizes/1.jpg" alt="中奖奖品">
       </div>
       <div class="winner-info">

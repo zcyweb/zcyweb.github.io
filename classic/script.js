@@ -63,7 +63,6 @@
     themeButton: document.getElementById("themeButton"),
     drawStage: document.getElementById("drawStage"),
     prizeBubbleField: document.getElementById("prizeBubbleField"),
-    drawImage: document.getElementById("drawImage"),
     drawPrizeName: document.getElementById("drawPrizeName"),
     drawNameTrack: document.getElementById("drawNameTrack"),
     drawDescription: document.getElementById("drawDescription"),
@@ -78,6 +77,7 @@
     closeResultModal: document.getElementById("closeResultModal"),
     resultPrizeName: document.getElementById("resultPrizeName"),
     resultPrizeImage: document.getElementById("resultPrizeImage"),
+    resultImageShell: document.getElementById("resultImageShell"),
     resultParticipantText: document.getElementById("resultParticipantText"),
     resultTimeText: document.getElementById("resultTimeText"),
     confettiLayer: document.getElementById("confettiLayer"),
@@ -127,6 +127,9 @@
   let toastTimer = null;
   let audioContext = null;
   let currentPreviewId = "";
+  let bubbleSignature = "";
+  let bubbleLayoutKey = "";
+  let bubbleLayouts = [];
   let prizeSecretClickCount = 0;
   let prizeSecretTargetId = "";
   let prizeSecretClickTimer = null;
@@ -177,6 +180,16 @@
     renderAll();
   }
 
+  // 窗口尺寸变化后按新尺寸重新撒气泡
+  let stageResizeTimer = null;
+  function handleStageResize() {
+    clearTimeout(stageResizeTimer);
+    stageResizeTimer = setTimeout(() => {
+      bubbleSignature = "";
+      renderBubbleField();
+    }, 180);
+  }
+
   function bindEvents() {
     els.startDrawButton.addEventListener("click", startDraw);
     els.fullscreenButton.addEventListener("click", toggleFullscreen);
@@ -186,6 +199,11 @@
     els.soundChip.addEventListener("click", toggleSound);
     els.logoButton.addEventListener("click", handleLogoSecretEntry);
     document.addEventListener("fullscreenchange", syncFullscreenButtonText);
+    window.addEventListener("resize", handleStageResize);
+    // 舞台尺寸变化（字体加载、断点切换、侧栏重排）后按新尺寸重排气泡
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(handleStageResize).observe(els.prizeBubbleField);
+    }
 
     els.closeResultModal.addEventListener("click", closeResultModal);
     els.resultModal.addEventListener("click", (event) => {
@@ -345,7 +363,7 @@
     renderControlSummary();
     renderImageManager();
     updateProbabilitySummary();
-    updateDrawPreview(getFirstPreviewItem());
+    resetDrawPreview();
   }
 
   function renderSettings() {
@@ -378,10 +396,13 @@
       const modeInfo = state.settings.mode === "quantity"
         ? `剩余数量：${prize.quantity}`
         : `中奖概率：${formatPercent(prize.probability)}`;
+      const thumb = hasPrizeImage(prize)
+        ? `<img src="${escapeHtml(prize.image)}" alt="${escapeHtml(displayName)}">`
+        : `<div class="prize-thumb-text">${escapeHtml(displayName)}</div>`;
 
       return `
         <article class="prize-item" data-id="${escapeHtml(prize.id)}">
-          <img src="${escapeHtml(prize.image)}" alt="${escapeHtml(displayName)}">
+          ${thumb}
           <h3>${escapeHtml(displayName)}</h3>
           <p class="prize-meta">${modeInfo}</p>
         </article>
@@ -424,28 +445,66 @@
 
   function renderBubbleField() {
     if (!state.prizes.length) {
+      bubbleSignature = "";
       els.prizeBubbleField.innerHTML = `<div class="bubble-empty">请先在后台配置奖项</div>`;
       return;
     }
 
-    const bubbleHtml = state.prizes.map((prize, index) => {
-      const layout = getBubbleLayout(index, state.prizes.length);
-      const activeClass = prize.id === currentPreviewId ? "active" : "";
-      const countInfo = getBubbleCountInfo(prize);
+    const field = els.prizeBubbleField;
+    const fieldWidth = Math.max(240, Math.round(field.clientWidth || 720));
+    const fieldHeight = Math.max(150, Math.round(field.clientHeight || 320));
+    const layoutKey = `${state.prizes.length}@${fieldWidth}x${fieldHeight}`;
+    if (layoutKey !== bubbleLayoutKey) {
+      bubbleLayoutKey = layoutKey;
+      bubbleLayouts = computeBubbleLayouts(state.prizes.length, fieldWidth, fieldHeight);
+    }
 
-      return `
+    // 只有奖项内容变了才重建 DOM，否则气泡的漂浮动画会被反复打断
+    const signature = layoutKey + "\u0003" + state.prizes.map((prize) => [
+      prize.id,
+      getPrizeDisplayName(prize),
+      prize.image,
+      getBubbleCountInfo(prize).text,
+    ].join("\u0001")).join("\u0002");
+
+    if (signature !== bubbleSignature) {
+      bubbleSignature = signature;
+      const bubbleHtml = state.prizes.map((prize, index) => {
+        const layout = bubbleLayouts[index] || bubbleLayouts[0];
+        const name = getPrizeDisplayName(prize);
+        const countInfo = getBubbleCountInfo(prize);
+        const textMode = !hasPrizeImage(prize);
+        const font = Math.round(layout.size * (name.length > 10 ? 0.13 : name.length > 6 ? 0.155 : 0.2));
+
+        return `
         <div
-          class="prize-bubble ${activeClass}"
-          style="--bubble-size:${layout.size}px; --bubble-left:${layout.left}%; --bubble-top:${layout.top}%; --float-duration:${layout.duration}s; --float-delay:${layout.delay}s;"
+          class="prize-bubble${textMode ? " is-text" : ""}"
+          data-id="${escapeHtml(prize.id)}"
+          style="--bubble-size:${layout.size}px; --bubble-font:${Math.max(12, font)}px; --bubble-left:${layout.left}%; --bubble-top:${layout.top}%; --float-duration:${layout.duration}s; --float-delay:${layout.delay}s; --drift-x:${layout.dx}px; --drift-y:${layout.dy}px;"
         >
           <span class="bubble-count ${countInfo.className}">${escapeHtml(countInfo.text)}</span>
-          <img src="${escapeHtml(prize.image)}" alt="${escapeHtml(getPrizeDisplayName(prize))}">
-          <span class="bubble-name">${escapeHtml(getPrizeDisplayName(prize))}</span>
+          ${textMode
+            ? `<span class="bubble-text">${escapeHtml(name)}</span>`
+            : `<img src="${escapeHtml(prize.image)}" alt="${escapeHtml(name)}"><span class="bubble-name">${escapeHtml(name)}</span>`}
         </div>
       `;
-    }).join("");
+      }).join("");
 
-    els.prizeBubbleField.innerHTML = bubbleHtml;
+      els.prizeBubbleField.innerHTML = bubbleHtml;
+    }
+
+    syncActiveBubble();
+  }
+
+  // 只切换高亮，不重建 DOM —— 抽奖时每几十毫秒切一次也不会让气泡抖动
+  function syncActiveBubble() {
+    const activeId = isDrawing ? currentPreviewId : "";
+    Array.prototype.forEach.call(
+      els.prizeBubbleField.querySelectorAll(".prize-bubble"),
+      (node) => {
+        node.classList.toggle("active", !!activeId && node.dataset.id === activeId);
+      }
+    );
   }
 
   function renderPrizeEditor() {
@@ -623,8 +682,8 @@
       </article>
     `;
 
-    const prizeCards = state.prizes.map((prize, index) => `
-      <article class="image-card" data-type="prize" data-id="${escapeHtml(prize.id)}">
+    const prizeCards = state.prizes.map((prize) => `
+      <article class="image-card${hasPrizeImage(prize) ? "" : " is-placeholder"}" data-type="prize" data-id="${escapeHtml(prize.id)}">
         <img src="${escapeHtml(prize.image)}" alt="${escapeHtml(getPrizeDisplayName(prize))}">
         <h4>${escapeHtml(getPrizeDisplayName(prize))}</h4>
         <div class="image-card-actions">
@@ -632,7 +691,7 @@
           <button class="secondary-button compact" type="button" data-action="reset-prize">恢复默认</button>
           <button class="secondary-button compact" type="button" data-action="delete-image">清除图片</button>
         </div>
-        <p class="editor-help">默认路径：assets/prizes/${(index % 4) + 1}.jpg</p>
+        <p class="editor-help">未上传图片时，舞台气泡和中奖页都显示奖项名称</p>
       </article>
     `).join("");
 
@@ -727,17 +786,9 @@
     return state.prizes.reduce((sum, item) => sum + toSafeNumber(item.probability, 0), 0);
   }
 
-  function getFirstPreviewItem() {
-    if (state.prizes.length) {
-      return state.prizes[0];
-    }
-    return { name: "请先配置奖项", image: THANKS_IMAGE };
-  }
-
   function updateDrawPreview(item, description) {
     currentPreviewId = item.id || "";
     renderBubbleField();
-    els.drawImage.src = item.image || THANKS_IMAGE;
     els.drawPrizeName.textContent = getPrizeDisplayName(item) || "抽奖中";
     if (description) {
       els.drawDescription.textContent = description;
@@ -750,6 +801,16 @@
       const remaining = Math.max(0, 100 - getProbabilityTotal());
       els.drawDescription.textContent = `概率模式下，剩余 ${formatPercent(remaining)} 为“谢谢参与”。`;
     }
+  }
+
+  // 待机状态：不高亮任何气泡，标题也不预先显示第一个奖项
+  function resetDrawPreview() {
+    currentPreviewId = "";
+    renderBubbleField();
+    els.drawPrizeName.textContent = "等待开奖";
+    els.drawDescription.textContent = state.settings.mode === "quantity"
+      ? "点击下方按钮，从全部奖项中随机开出一位幸运儿。"
+      : `点击下方按钮，剩余 ${formatPercent(Math.max(0, 100 - getProbabilityTotal()))} 为“谢谢参与”。`;
   }
 
   function handleLogoSecretEntry() {
@@ -877,7 +938,7 @@
     renderControlOptions();
     renderControlSummary();
     updateProbabilitySummary();
-    updateDrawPreview(getFirstPreviewItem());
+    resetDrawPreview();
   }
 
   async function handlePrizeImageChange(event) {
@@ -1192,7 +1253,7 @@
         const index = Math.floor(Math.random() * candidates.length);
         const preview = candidates[index];
 
-        updateDrawPreview(preview, "奖品图片快速切换中，请等待结果揭晓。");
+        updateDrawPreview(preview, "奖项快速切换中，请等待结果揭晓。");
         if (state.settings.soundEnabled) {
           playTickSound(520 - progress * 180, 0.035);
         }
@@ -1235,24 +1296,31 @@
     state.control.nextParticipantId = "";
     saveState({ validatePrizeProbability: true });
 
+    els.drawStage.classList.remove("is-drawing");
+    els.drawNameTrack.classList.remove("spinning");
+    els.startDrawButton.disabled = false;
+    isDrawing = false;
+
     renderAll();
     openResultModal(record);
     if (state.settings.soundEnabled) {
       playCelebrateSound();
     }
-
-    els.drawStage.classList.remove("is-drawing");
-    els.drawNameTrack.classList.remove("spinning");
-    els.startDrawButton.disabled = false;
-    isDrawing = false;
   }
 
   function openResultModal(record) {
     els.resultPrizeName.textContent = record.prizeName;
-    els.resultPrizeImage.src = record.prizeImage || THANKS_IMAGE;
+    const textMode = isPlaceholderImage(record.prizeImage);
+    const card = els.resultModal.querySelector(".result-card");
+    if (card) card.classList.toggle("is-text", textMode);
+    if (!textMode) {
+      els.resultPrizeImage.src = record.prizeImage;
+    } else {
+      els.resultPrizeImage.removeAttribute("src");
+    }
     els.resultParticipantText.textContent = record.participantName
       ? `中奖人：${record.participantName}（${record.participantId || "--"}）`
-      : `结果：${record.prizeName}`;
+      : "未导入人员名单";
     els.resultTimeText.textContent = `时间：${record.time}`;
     els.resultModal.classList.remove("hidden");
     launchConfetti();
@@ -1344,34 +1412,109 @@
     return String(prize?.name || "").trim() || "未命名奖项";
   }
 
-  function getBubbleLayout(index, count) {
-    // 奖项沿中央圆盘外围环绕，避免挡住正在揭晓的奖品
-    const presets = [
-      { left: 18, top: 24, size: 112, duration: 8.2, delay: -0.6 },
-      { left: 15, top: 68, size: 108, duration: 9.1, delay: -2.1 },
-      { left: 82, top: 26, size: 116, duration: 8.8, delay: -1.8 },
-      { left: 85, top: 66, size: 104, duration: 9.5, delay: -0.9 },
-      { left: 36, top: 20, size: 98, duration: 8.7, delay: -2.8 },
-      { left: 64, top: 20, size: 100, duration: 9.3, delay: -1.1 },
-      { left: 34, top: 78, size: 96, duration: 8.4, delay: -2.5 },
-      { left: 66, top: 78, size: 98, duration: 7.9, delay: -1.4 },
-    ];
+  // 默认的 assets/prizes/N.jpg 只是占位色块，视为“还没上传奖品图片”
+  function isPlaceholderImage(src) {
+    const value = String(src || "").trim();
+    if (!value) return true;
+    return /^assets\/prizes\/\d+\.jpg$/i.test(value);
+  }
 
-    if (index < presets.length) {
-      return presets[index];
+  function hasPrizeImage(prize) {
+    return !!prize && !isPlaceholderImage(prize.image);
+  }
+
+  // 在整块舞台里随机撒气泡：先试各种列数，挑气泡最大的排法，
+  // 再在每个格子里大幅抖动，所以既铺得开（不会只剩中间一圈），也不会排成整齐方阵
+  function computeBubbleLayouts(count, width, height) {
+    const rnd = seededRandom(count * 977 + 31);
+    let cols = 1;
+    let rows = count;
+    let size = 0;
+
+    for (let candidate = 1; candidate <= count; candidate++) {
+      const candidateRows = Math.ceil(count / candidate);
+      const candidateSize = Math.min(
+        (width / candidate) * 0.84,
+        (height / candidateRows) * 0.84,
+        176
+      );
+      if (candidateSize > size) {
+        size = candidateSize;
+        cols = candidate;
+        rows = candidateRows;
+      }
     }
 
-    const ringIndex = index - presets.length;
-    const angle = (Math.PI * 2 * ringIndex) / Math.max(1, count - presets.length);
-    const radiusX = 34;
-    const radiusY = 26;
-    return {
-      left: 50 + Math.cos(angle) * radiusX,
-      top: 48 + Math.sin(angle) * radiusY,
-      size: 96 + (index % 4) * 8,
-      duration: 8 + (index % 5) * 0.6,
-      delay: -0.8 * index,
+    size = Math.max(64, Math.round(size));
+    const cellH = height / rows;
+    const layouts = [];
+    const placed = [];
+
+    for (let index = 0; index < count; index++) {
+      const row = Math.floor(index / cols);
+      const col = index % cols;
+      const inRow = Math.min(cols, count - row * cols);
+      const cellW = width / inRow;
+      const bubbleSize = Math.round(size * (0.9 + rnd() * 0.2));
+      const radius = bubbleSize / 2;
+      const dx = Math.round((rnd() - 0.5) * 44);   // 横向漂移
+      const dy = Math.round((rnd() - 0.5) * 34);   // 纵向漂移
+      // 留出漂移量，气泡漂到最远处也不会被舞台边缘裁掉
+      const padX = radius + Math.abs(dx) + 14;
+      const padY = radius + Math.abs(dy) + 14;
+
+      let cx = cellW * (col + 0.5) + (rnd() - 0.5) * cellW * 0.5;
+      let cy = cellH * (row + 0.5) + (rnd() - 0.5) * cellH * 0.46;
+
+      // 轻微避让：和已经放下的气泡压在一起就往外推一点，避免奖名被完全盖住
+      for (let pass = 0; pass < 9; pass++) {
+        let moved = false;
+        placed.forEach((item) => {
+          const offsetX = cx - item.x;
+          const offsetY = cy - item.y;
+          const distance = Math.hypot(offsetX, offsetY) || 0.01;
+          const minDistance = (item.radius + radius) * 0.97;
+          if (distance < minDistance) {
+            const push = (minDistance - distance) / 2 + 1;
+            cx += (offsetX / distance) * push;
+            cy += (offsetY / distance) * push;
+            moved = true;
+          }
+        });
+        if (!moved) break;
+      }
+
+      const safeX = width - padX > padX ? clamp(cx, padX, width - padX) : width / 2;
+      const safeY = height - padY > padY ? clamp(cy, padY, height - padY) : height / 2;
+      placed.push({ x: safeX, y: safeY, radius });
+
+      layouts.push({
+        left: Number((safeX / width * 100).toFixed(2)),
+        top: Number((safeY / height * 100).toFixed(2)),
+        size: bubbleSize,
+        duration: 16 + Math.round(rnd() * 10),      // 16–26 秒漂一圈，慢悠悠的
+        delay: -Math.round(rnd() * 20),
+        dx,
+        dy,
+      });
+    }
+
+    return layouts;
+  }
+
+  // 稳定伪随机（mulberry32）：同一奖项每次刷新都落在同一位置，不会跳来跳去
+  function seededRandom(seed) {
+    let state = Math.abs(Math.round(seed)) >>> 0;
+    return function next() {
+      state = (state + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+  }
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
   }
 
   function formatPercent(value) {
