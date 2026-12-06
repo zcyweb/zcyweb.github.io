@@ -485,10 +485,37 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .record-table td{padding:7px 4px;border-bottom:1px solid var(--line);color:var(--ink2)}
 .link-btn{all:unset;font-size:12px;color:var(--accent);cursor:pointer}
 .link-btn:hover{text-decoration:underline}
-.preview{
-  max-height:150px;overflow:auto;font-size:12px;line-height:1.85;color:var(--ink3);
-  padding:10px 12px;border:1px solid var(--line);border-radius:9px;
+/* 参与者名单：一行一位，右侧就地删除（不弹系统窗口） */
+.name-list{
+  max-height:200px;overflow:auto;
+  padding:5px 8px 5px 6px;border:1px solid var(--line);border-radius:9px;
 }
+.name-list .name-empty{font-size:12px;line-height:1.8;color:var(--ink3);padding:5px 3px}
+.name-row{display:flex;align-items:center;gap:8px;padding:5px 3px;font-size:12.5px;color:var(--ink2)}
+.name-row + .name-row{box-shadow:inset 0 1px 0 var(--line)}
+.name-row:hover{background:rgba(255,255,255,.035);border-radius:6px;box-shadow:none}
+.name-row .name-no{
+  flex:none;width:24px;text-align:right;font-size:10.5px;color:var(--ink3);
+  font-variant-numeric:tabular-nums;
+}
+.name-row .name-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name-row .name-tag{
+  flex:none;font-size:10px;letter-spacing:.06em;color:var(--ink3);line-height:14px;
+  border:1px solid var(--line);border-radius:5px;padding:0 5px;
+}
+.name-row .name-del{flex:none;color:var(--ink2);font-size:11.5px}
+.name-row .name-del:hover{color:var(--accent)}
+[data-theme="light"] .name-row:hover{background:rgba(20,22,32,.045)}
+/* 手动添加名单 */
+.manual-names{
+  display:block;width:100%;box-sizing:border-box;min-height:88px;padding:8px 11px;
+  border:1px solid var(--line2);border-radius:9px;background:transparent;
+  color:var(--ink);font:inherit;font-size:12.5px;line-height:1.75;
+  resize:vertical;outline:none;transition:border-color .2s;
+}
+.manual-names:focus{border-color:var(--metal2)}
+.manual-names::placeholder{color:var(--ink3);opacity:.85}
+.manual-hint{align-self:center;font-size:11px;color:var(--ink3);letter-spacing:.04em}
 .divider{height:1px;background:var(--line);margin:20px 0}
 
 /* ---------- 窄屏降级：左右栏都变成可呼出的抽屉，而不是直接消失 ---------- */
@@ -793,7 +820,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="field">
         <label>参与者名单</label>
         <div id="dataCount" class="desc" style="margin:0 0 10px">当前 0 位参与者</div>
-        <div id="dataPreview" class="preview">尚未加载</div>
+        <div id="dataPreview" class="name-list">尚未加载</div>
       </div>
       <div class="btn-row">
         <button id="dataBind" class="btn">选择照片文件夹</button>
@@ -802,8 +829,19 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       </div>
       <div class="divider"></div>
       <div class="field">
+        <label>手动添加名单</label>
+        <div class="desc" style="margin:0 0 8px">没有照片也能抽：每行一个名字，或用逗号隔开（中英文逗号都行）。加进来的名字会出现在上面的名单里，抽奖时显示金色姓名牌。</div>
+        <textarea id="manualNames" class="manual-names" rows="4" spellcheck="false" placeholder="高一1班&#10;高一2班，高一3班&#10;张伟, 王芳, 李四"></textarea>
+        <div class="btn-row">
+          <button id="manualAdd" class="btn primary">加入名单</button>
+          <button id="manualClear" class="btn">清空输入框</button>
+          <span id="manualHint" class="manual-hint">⌘ / Ctrl + Enter 也能加入</span>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="field">
         <label>名单备份（JSON）</label>
-        <div class="desc">仅备份班级名称。导入后没有照片的班级会自动使用占位卡片。</div>
+        <div class="desc">只备份名字，不含照片；导入后没有照片的名字会自动使用金色姓名牌。</div>
         <div class="btn-row">
           <button id="exportJson" class="btn">导出名单</button>
           <button id="importJson" class="btn">导入名单</button>
@@ -2493,7 +2531,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     document.body.classList.toggle('is-empty', !participants.length || !availablePool().length);
     if (!participants.length) {
       Orbit.clear();
-      box.innerHTML = '<div class="empty-card"><div><strong>请先选择照片文件夹</strong><br>把代表各班的照片放进去<br>文件名就是班级名称<br><button id="demoInline" class="btn primary" style="margin-top:14px">先试用示例名单</button></div></div>';
+      box.innerHTML = '<div class="empty-card"><div><strong>请先选择照片文件夹</strong><br>把代表各班的照片放进去<br>文件名就是班级名称<br>没有照片？也可以在管理后台「数据管理」里手动添加名单<br><button id="demoInline" class="btn primary" style="margin-top:14px">先试用示例名单</button></div></div>';
       return;
     }
     var pool = availablePool();
@@ -2896,8 +2934,94 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   }
   function renderAdminData() {
     $('#dataCount').textContent = '当前 ' + participants.length + ' 位参与者';
-    var names = participants.map(function (p) { return p.name; });
-    $('#dataPreview').textContent = names.length ? names.join('  ·  ') : '尚未加载';
+    var box = $('#dataPreview');
+    var keepTop = box.scrollTop;
+    box.innerHTML = '';
+    if (!participants.length) {
+      box.innerHTML = '<div class="name-empty">尚未加载。可以「选择照片文件夹」，也可以在下面手动添加名单。</div>';
+      return;
+    }
+    var frag = document.createDocumentFragment();
+    participants.forEach(function (p, i) {
+      var row = document.createElement('div');
+      row.className = 'name-row';
+      var no = document.createElement('span');
+      no.className = 'name-no';
+      no.textContent = String(i + 1).padStart(2, '0');
+      var nm = document.createElement('span');
+      nm.className = 'name-text';
+      nm.textContent = p.name;
+      nm.title = p.name;
+      row.appendChild(no);
+      row.appendChild(nm);
+      if (!p.file) {
+        var tag = document.createElement('span');
+        tag.className = 'name-tag';
+        tag.textContent = '无照片';
+        row.appendChild(tag);
+      }
+      var del = document.createElement('button');
+      del.className = 'link-btn name-del';
+      del.textContent = '删除';
+      del.addEventListener('click', function () {
+        armButton(del, '确认删除？', function () { removeParticipant(p.name); }, { tone: 'danger' });
+      });
+      row.appendChild(del);
+      frag.appendChild(row);
+    });
+    box.appendChild(frag);
+    box.scrollTop = keepTop;
+  }
+
+  // 从名单里删掉一位（正在抽奖时不允许改），其余保持原有排序
+  function removeParticipant(name) {
+    if (rolling || settling) { toast('正在抽奖，请先停止后再修改名单'); return; }
+    var idx = -1;
+    for (var i = 0; i < participants.length; i++) {
+      if (participants[i].name === name) { idx = i; break; }
+    }
+    if (idx < 0) { renderAdminData(); return; }
+    var p = participants[idx];
+    participants.splice(idx, 1);
+    if (p.url && String(p.url).indexOf('blob:') === 0) URL.revokeObjectURL(p.url);
+    if (p.thumbUrl && String(p.thumbUrl).indexOf('blob:') === 0 && p.thumbUrl !== p.url) URL.revokeObjectURL(p.thumbUrl);
+    updateSourceStatus();
+    renderPreview();
+    renderHistory();
+    renderAdminData();
+    toast('已删除「' + name + '」，还剩 ' + participants.length + ' 位');
+  }
+
+  // 手动输入的名单：换行、中英文逗号、顿号、分号都能当分隔符
+  function parseManualNames(text) {
+    return String(text || '')
+      .split(/[\r\n,，、;；]+/)
+      .map(function (s) { return s.replace(/^\s*\d+\s*[.、)．）]\s*/, '').trim(); })
+      .filter(function (s) { return !!s; });
+  }
+  function addManualNames() {
+    if (rolling || settling) { toast('正在抽奖，请先停止后再修改名单'); return; }
+    var box = $('#manualNames');
+    var names = parseManualNames(box.value);
+    if (!names.length) { toast('先输入名字：每行一个，或用逗号隔开'); box.focus(); return; }
+    var seen = Object.create(null);
+    participants.forEach(function (p) { seen[p.name] = true; });
+    var added = 0, skipped = 0;
+    names.forEach(function (name) {
+      if (seen[name]) { skipped++; return; }
+      seen[name] = true;
+      // 没有照片的参与者用金色姓名牌当卡片，抽奖时一样能放大显示
+      participants.push({ name: name, url: makePlaceholder(name), file: null });
+      added++;
+    });
+    if (!added) { toast('这些名字都已经在名单里了（共 ' + skipped + ' 个）'); return; }
+    participants.sort(function (a, b) { return compareNames(a.name, b.name); });
+    box.value = '';
+    updateSourceStatus();
+    renderPreview();
+    renderHistory();
+    renderAdminData();
+    toast('已加入 ' + added + ' 位参与者' + (skipped ? '，跳过 ' + skipped + ' 个重名' : '') + '，现在共 ' + participants.length + ' 位');
   }
   function renderRecords() {
     var body = $('#recordBody');
@@ -3089,6 +3213,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   $('#btnReload').addEventListener('click', function () { if (settling) return; reloadFolder(); });
   $('#dataReload').addEventListener('click', function () { if (settling) return; reloadFolder(); });
   $('#loadDemo').addEventListener('click', loadDemo);
+  $('#manualAdd').addEventListener('click', addManualNames);
+  $('#manualClear').addEventListener('click', function () {
+    var btn = this, box = $('#manualNames');
+    if (!box.value) { toast('输入框已经是空的'); box.focus(); return; }
+    armButton(btn, '确认清空输入？', function () { box.value = ''; box.focus(); }, { tone: 'danger' });
+  });
+  $('#manualNames').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); addManualNames(); }
+  });
   $('#carousel').addEventListener('click', function (e) {
     if (!e.target) return;
     if (e.target.id === 'demoInline') loadDemo();
