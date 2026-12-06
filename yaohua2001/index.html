@@ -443,6 +443,29 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .btn.danger{color:var(--accent);border-color:var(--accent-soft)}
 .btn.danger:hover{border-color:var(--accent)}
 .btn.mini{height:28px;padding:0 10px;font-size:11.5px}
+/* ---------- 就地二次确认：按钮先闪一下、再点一次才真的执行（不再用网页弹窗） ---------- */
+.is-arming{
+  --arm:var(--metal);
+  border-color:var(--arm)!important;
+  color:var(--arm)!important;
+  background:rgba(150,161,190,.16)!important;
+  font-weight:600;
+  animation:arm-pulse .9s ease-in-out infinite;
+}
+.is-arming[data-tone="danger"]{
+  --arm:var(--accent);
+  background:var(--accent-soft)!important;
+  animation-name:arm-pulse-danger;
+}
+.link-btn.is-arming{padding:2px 7px;border-radius:6px;text-decoration:none}
+@keyframes arm-pulse{
+  0%,100%{box-shadow:0 0 0 0 rgba(150,161,190,0)}
+  50%{box-shadow:0 0 0 4px rgba(150,161,190,.22),0 0 18px rgba(150,161,190,.20)}
+}
+@keyframes arm-pulse-danger{
+  0%,100%{box-shadow:0 0 0 0 rgba(255,90,72,0)}
+  50%{box-shadow:0 0 0 4px rgba(255,90,72,.32),0 0 18px rgba(255,90,72,.24)}
+}
 .round-head{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:10.5px;letter-spacing:.14em;color:var(--ink3)}
 .round-head span:nth-child(1){flex:1}
 .round-head span:nth-child(2){width:66px;text-align:center}
@@ -468,28 +491,55 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 }
 .divider{height:1px;background:var(--line);margin:20px 0}
 
-/* ---------- 窄屏降级 ---------- */
+/* ---------- 窄屏降级：左右栏都变成可呼出的抽屉，而不是直接消失 ---------- */
+.mobile-rail-toggle,.rail-close{display:none}
+.mobile-rail-toggle{
+  align-items:center;gap:8px;
+  position:fixed;left:14px;top:14px;z-index:32;
+  height:38px;padding:0 15px;border-radius:999px;
+  border:1px solid var(--line2);background:var(--card);
+  color:var(--ink);font-size:13px;letter-spacing:.08em;cursor:pointer;
+  box-shadow:0 10px 30px rgba(0,0,0,.28);
+}
+.mobile-rail-right{left:auto;right:14px;padding:0 13px}
+.mobile-rail-right .right-count{color:var(--metal);font-weight:600;font-variant-numeric:tabular-nums}
+.mobile-rail-toggle .rail-label-short{display:none}
+/* 超窄屏（320 左右）：两个按钮都收成图标/单字，别压到中奖徽记上 */
+@media (max-width:360px){
+  .mobile-rail-toggle{padding:0 11px;font-size:12.5px}
+  .mobile-rail-toggle .rail-label-full{display:none}
+  .mobile-rail-toggle .rail-label-short{display:inline}
+}
+.rail-shade{
+  display:block;position:fixed;inset:0;z-index:35;
+  background:rgba(0,0,0,.56);opacity:0;pointer-events:none;
+  transition:opacity .28s;
+}
+.rail-close{
+  place-items:center;position:absolute;right:12px;top:10px;z-index:2;
+  width:32px;height:32px;border-radius:50%;border:1px solid var(--line2);
+  background:transparent;color:var(--ink2);font-size:20px;line-height:1;cursor:pointer;
+}
 @media (max-width:1240px){
   .app{grid-template-columns:212px minmax(0,1fr)}
-  .rail-right{display:none}
+  /* 荣誉榜不再隐藏：右侧抽屉，右上角按钮呼出，记录随时能看 */
+  .mobile-rail-right{display:inline-flex}
+  .rail-right{
+    position:fixed;right:0;top:0;bottom:0;z-index:40;
+    width:min(84vw,320px);gap:14px;padding:18px 16px 24px;
+    overflow-y:auto;border-left:1px solid var(--line2);
+    background:var(--bg);box-shadow:-18px 0 50px rgba(0,0,0,.45);
+    transform:translateX(104%);
+    transition:transform .28s cubic-bezier(.2,.8,.2,1);
+  }
+  body.rail-right-open .rail-right{transform:translateX(0)}
+  body.rail-right-open .rail-shade{opacity:1;pointer-events:auto}
+  .rail-right .rail-close{display:grid}
+  .rail-right .rail-title{padding-right:36px}
 }
-/* 窄屏：左栏变成可呼出的抽屉，而不是直接消失 */
-.mobile-rail-toggle,.rail-shade,.rail-close{display:none}
 @media (max-width:900px){
   .app{grid-template-columns:minmax(0,1fr)}
-  .mobile-rail-toggle{
-    display:inline-flex;align-items:center;gap:8px;
-    position:fixed;left:14px;top:14px;z-index:32;
-    height:38px;padding:0 15px;border-radius:999px;
-    border:1px solid var(--line2);background:var(--card);
-    color:var(--ink);font-size:13px;letter-spacing:.08em;cursor:pointer;
-    box-shadow:0 10px 30px rgba(0,0,0,.28);
-  }
-  .rail-shade{
-    display:block;position:fixed;inset:0;z-index:35;
-    background:rgba(0,0,0,.56);opacity:0;pointer-events:none;
-    transition:opacity .28s;
-  }
+  .mobile-rail-toggle{display:inline-flex}
   body.rail-open .rail-shade{opacity:1;pointer-events:auto}
   .rail-left{
     position:fixed;left:0;top:0;bottom:0;z-index:40;
@@ -500,11 +550,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     transition:transform .28s cubic-bezier(.2,.8,.2,1);
   }
   body.rail-open .rail-left{transform:translateX(0)}
-  .rail-close{
-    display:grid;place-items:center;position:absolute;right:12px;top:10px;z-index:2;
-    width:32px;height:32px;border-radius:50%;border:1px solid var(--line2);
-    background:transparent;color:var(--ink2);font-size:20px;line-height:1;cursor:pointer;
-  }
+  .rail-left .rail-close{display:grid}
   .brand{padding-right:34px}
   .rail-foot{margin-top:26px}
   .key-hint{display:none}
@@ -545,7 +591,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
 <div class="app">
   <canvas id="fireworks"></canvas>
-  <button id="btnMobileRail" class="mobile-rail-toggle" aria-label="打开奖项与设置菜单" aria-expanded="false">☰ 奖项菜单</button>
+  <button id="btnMobileRail" class="mobile-rail-toggle mobile-rail-left" aria-label="打开奖项与设置菜单" aria-expanded="false"><span class="rail-label-full">☰ 奖项菜单</span><span class="rail-label-short">☰</span></button>
+  <button id="btnMobileRailRight" class="mobile-rail-toggle mobile-rail-right" aria-label="打开荣誉榜" aria-expanded="false"><span class="rail-label-full">荣誉榜</span><span class="rail-label-short">榜</span> <span id="railRightCount" class="right-count">0</span></button>
   <div id="railShade" class="rail-shade" aria-hidden="true"></div>
   <!-- 左栏：奖项阶梯 + 入口 -->
   <aside class="rail rail-left">
@@ -624,8 +671,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <div id="history" class="history" hidden></div>
   </main>
 
-  <!-- 右栏：荣誉榜 -->
-  <aside class="rail rail-right">
+  <!-- 右栏：荣誉榜（窄屏时变成右侧抽屉，用右上角按钮呼出） -->
+  <aside class="rail rail-right" aria-label="荣誉榜">
+    <button id="btnRailRightClose" class="rail-close rail-close-right" aria-label="关闭荣誉榜">×</button>
     <div class="rail-sec grow">
       <div class="rail-title">荣誉榜 <span id="honorCount" class="count">0</span></div>
       <div id="honorRoll" class="honor"></div>
@@ -935,6 +983,37 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     el.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+  /* ---------- 就地二次确认 ----------
+     危险操作不再弹 window.confirm：第一次点，按钮自己变成「确认…」并描边闪烁，
+     3.2 秒内再点一次才真执行；超时、或去点别的地方就自动复位。
+     现场投屏时不会突然蹦出一块系统弹窗，也不容易误触。 */
+  var armedButtons = new WeakMap();
+  function armButton(button, armedLabel, onConfirm, options) {
+    if (!button) return;
+    var tone = (options && options.tone) || '';
+    var timeout = (options && options.timeout) || 3200;
+    var entry = armedButtons.get(button);
+    if (entry) {
+      clearTimeout(entry.timer);
+      armedButtons.delete(button);
+      button.classList.remove('is-arming');
+      button.removeAttribute('data-tone');
+      button.textContent = entry.original;
+      onConfirm();
+      return;
+    }
+    var original = button.textContent;
+    button.textContent = armedLabel;
+    button.classList.add('is-arming');
+    if (tone) button.setAttribute('data-tone', tone);
+    var timer = setTimeout(function () {
+      armedButtons.delete(button);
+      button.classList.remove('is-arming');
+      button.removeAttribute('data-tone');
+      button.textContent = original;
+    }, timeout);
+    armedButtons.set(button, { timer: timer, original: original });
   }
   function fmtTime(iso) {
     var d = new Date(iso);
@@ -2781,6 +2860,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     var total = winners.length;
     var cnt = $('#honorCount');
     if (cnt) cnt.textContent = String(total);
+    // 窄屏右上角那个「荣誉榜 N」的角标，跟着一起走
+    var badge = $('#railRightCount');
+    if (badge) badge.textContent = String(total);
     box.innerHTML = '';
     if (!total) {
       box.innerHTML = '<div class="honor-empty">还没有中奖班级。<br>开始抽奖后，中奖名单会在这里按奖项逐条累积。</div>';
@@ -2822,7 +2904,6 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     body.innerHTML = '';
     $('#recordCount').textContent = String(winners.length);
     winners.slice().reverse().forEach(function (w) {
-      var idx = winners.indexOf(w);
       var tr = document.createElement('tr');
       var td1 = document.createElement('td'); td1.textContent = w.round || '-';
       var td2 = document.createElement('td'); td2.textContent = w.name;
@@ -2831,8 +2912,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       var btn = document.createElement('button');
       btn.className = 'link-btn'; btn.textContent = '删除';
       btn.addEventListener('click', function () {
-        if (!confirm('确定删除「' + w.name + '」的这条中奖记录吗？')) return;
-        winners.splice(idx, 1); saveWinners(); renderRecords(); renderHistory(); updateRoundUI(); renderPreview();
+        armButton(btn, '确认？', function () {
+          var at = winners.indexOf(w);
+          if (at < 0) return;
+          winners.splice(at, 1);
+          saveWinners(); renderRecords(); renderHistory(); updateRoundUI(); renderPreview();
+          toast('已删除「' + w.name + '」的中奖记录');
+        }, { tone: 'danger' });
       });
       td4.appendChild(btn);
       tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
@@ -2881,16 +2967,20 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         if (rolling || settling) { toast('请先停止当前抽奖'); return; }
         if (settings.rounds.length <= 1) { toast('至少保留一个奖项'); return; }
         var linked = winners.filter(function (w) { return w.roundIdx === i; }).length;
-        if (linked && !confirm('删除「' + r.name + '」将同时删除其 ' + linked + ' 条中奖记录，确定继续吗？')) return;
-        winners = winners.filter(function (w) { return w.roundIdx !== i; }).map(function (w) {
-          if (w.roundIdx > i) w.roundIdx -= 1;
-          return w;
-        });
-        settings.rounds.splice(i, 1);
-        if (settings.currentRound > i) settings.currentRound -= 1;
-        else if (settings.currentRound === i) settings.currentRound = Math.min(i, settings.rounds.length - 1);
-        saveSettings(); saveWinners(); renderRounds(); updateRoundUI(); renderRecords(); renderHistory();
-        toast('奖项已删除，其余中奖记录已重新对应');
+        if (linked && !del.classList.contains('is-arming')) {
+          toast('再点一次将删除「' + r.name + '」及其 ' + linked + ' 条中奖记录');
+        }
+        armButton(del, '确认', function () {
+          winners = winners.filter(function (w) { return w.roundIdx !== i; }).map(function (w) {
+            if (w.roundIdx > i) w.roundIdx -= 1;
+            return w;
+          });
+          settings.rounds.splice(i, 1);
+          if (settings.currentRound > i) settings.currentRound -= 1;
+          else if (settings.currentRound === i) settings.currentRound = Math.min(i, settings.rounds.length - 1);
+          saveSettings(); saveWinners(); renderRounds(); updateRoundUI(); renderRecords(); renderHistory();
+          toast('奖项已删除，其余中奖记录已重新对应');
+        }, { tone: 'danger' });
       });
       row.appendChild(name); row.appendChild(num); row.appendChild(batch); row.appendChild(set); row.appendChild(del);
       box.appendChild(row);
@@ -2932,19 +3022,37 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       if (!e.target.closest('.menu-wrap')) setMoreOpen(false);
     });
   }
-  /* 窄屏抽屉：奖项菜单在手机上也能打开 */
+  /* 窄屏抽屉：奖项菜单与荣誉榜在手机上都能呼出，内容不再直接消失 */
   function setRailOpen(open) {
     document.body.classList.toggle('rail-open', !!open);
     var t = $('#btnMobileRail');
     if (t) t.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
+  function setRailRightOpen(open) {
+    document.body.classList.toggle('rail-right-open', !!open);
+    var t = $('#btnMobileRailRight');
+    if (t) t.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
   $('#btnMobileRail').addEventListener('click', function () {
-    setRailOpen(!document.body.classList.contains('rail-open'));
+    var willOpen = !document.body.classList.contains('rail-open');
+    if (willOpen) setRailRightOpen(false);
+    setRailOpen(willOpen);
+  });
+  $('#btnMobileRailRight').addEventListener('click', function () {
+    var willOpen = !document.body.classList.contains('rail-right-open');
+    if (willOpen) setRailOpen(false);
+    setRailRightOpen(willOpen);
   });
   $('#btnRailClose').addEventListener('click', function () { setRailOpen(false); });
-  $('#railShade').addEventListener('click', function () { setRailOpen(false); });
+  $('#btnRailRightClose').addEventListener('click', function () { setRailRightOpen(false); });
+  $('#railShade').addEventListener('click', function () { setRailOpen(false); setRailRightOpen(false); });
   $('#roundLadder').addEventListener('click', function (e) {
     if (e.target.closest('.ladder-row')) setRailOpen(false);
+  });
+  // 窗口拉宽回大屏时复位抽屉状态，避免遮罩或位移残留
+  window.addEventListener('resize', function () {
+    if (window.innerWidth > 900) setRailOpen(false);
+    if (window.innerWidth > 1240) setRailRightOpen(false);
   });
 
   $('#btnDraw').addEventListener('click', toggleDraw);
@@ -3013,8 +3121,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     if (moreMenu && !moreMenu.classList.contains('hidden')) {
       if (e.key === 'Escape') { setMoreOpen(false); return; }
     }
-    if (document.body.classList.contains('rail-open')) {
-      if (e.key === 'Escape') { setRailOpen(false); return; }
+    if (document.body.classList.contains('rail-open') || document.body.classList.contains('rail-right-open')) {
+      if (e.key === 'Escape') { setRailOpen(false); setRailRightOpen(false); return; }
+      return;                            // 抽屉开着时，别让空格/方向键穿透到后面的抽奖
     }
     var tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
@@ -3080,8 +3189,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     download(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), '中奖名单.csv');
   });
   $('#clearRecords').addEventListener('click', function () {
-    if (!confirm('确定清空全部中奖记录吗？此操作不可恢复。')) return;
-    winners = []; saveWinners(); renderRecords(); renderHistory(); updateRoundUI(); renderPreview(); toast('记录已清空');
+    armButton(this, '确认清空记录？', function () {
+      winners = []; saveWinners(); renderRecords(); renderHistory(); updateRoundUI(); renderPreview(); toast('记录已清空');
+    }, { tone: 'danger' });
   });
   $('#exportJson').addEventListener('click', function () {
     download(new Blob([JSON.stringify(participants.map(function (p) { return p.name; }), null, 2)], { type: 'application/json' }), '参与者名单.json');
@@ -3107,12 +3217,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   });
   $('#resetAll').addEventListener('click', function () {
     if (rolling || settling) { toast('请先停止当前抽奖'); return; }
-    if (!confirm('确定恢复默认设置并清空所有中奖记录吗？')) return;
-    settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-    winners = [];
-    pendingBatch = []; pendingIndex = 0;
-    saveSettings(); saveWinners(); syncSettingsUI(); backToRolling(); renderHistory();
-    toast('已恢复默认设置');
+    armButton(this, '再点一次确认恢复', function () {
+      settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      winners = [];
+      pendingBatch = []; pendingIndex = 0;
+      saveSettings(); saveWinners(); syncSettingsUI(); backToRolling(); renderHistory();
+      toast('已恢复默认设置');
+    }, { tone: 'danger' });
   });
   function download(blob, name) {
     var url = URL.createObjectURL(blob);
@@ -3126,6 +3237,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   function showAdmin() {
     if (rolling || settling) { toast('正在抽奖，停止后才能进入管理后台'); return; }
     setMoreOpen(false);
+    setRailOpen(false);
+    setRailRightOpen(false);
     document.body.classList.add('admin-open');
     $('#adminPanel').classList.add('open');
     $('#adminPanel').setAttribute('aria-hidden', 'false');
