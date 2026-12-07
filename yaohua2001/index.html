@@ -485,6 +485,27 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .record-table td{padding:7px 4px;border-bottom:1px solid var(--line);color:var(--ink2)}
 .link-btn{all:unset;font-size:12px;color:var(--accent);cursor:pointer}
 .link-btn:hover{text-decoration:underline}
+.btn:disabled{opacity:.38;cursor:not-allowed}
+/* 中奖记录：按「每一次抽奖」分区，一组一行小标题 */
+.record-table .record-group td{
+  padding:13px 4px 5px;border-bottom:1px solid var(--line);
+  font-size:10.5px;letter-spacing:.12em;color:var(--ink3);
+}
+.record-table .record-group:first-child td{padding-top:4px}
+.record-table .record-group .rg-no{color:var(--metal);font-weight:600;letter-spacing:.14em}
+.record-table .record-group .rg-round{color:var(--ink2);letter-spacing:.06em;margin-left:8px}
+.record-table .record-group .rg-meta{float:right;letter-spacing:0;font-variant-numeric:tabular-nums}
+.record-table .record-item td{padding:6px 4px}
+.record-table .record-empty td{padding:11px 4px;color:var(--ink3);font-size:12px}
+.undo-status{
+  margin-top:10px;padding:9px 11px;border-radius:9px;
+  border:1px dashed var(--line2);font-size:12px;line-height:1.65;color:var(--ink3);
+}
+.undo-status.is-pending{
+  border-style:solid;border-color:var(--accent-soft);
+  background:var(--accent-soft);color:var(--ink2);
+}
+.undo-status b{color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
 /* 参与者名单：一行一位，右侧就地删除（不弹系统窗口） */
 .name-list{
   max-height:200px;overflow:auto;
@@ -802,8 +823,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <!-- 中奖记录 -->
     <div class="panel" data-panel="records">
       <div class="field">
-        <label>中奖名单（共 <span id="recordCount">0</span> 条）</label>
-        <table class="record-table">
+        <label>中奖名单（共 <span id="recordCount">0</span> 条 · <span id="recordDrawCount">0</span> 次抽奖）</label>
+        <table class="record-table" id="recordTable">
           <thead><tr><th>奖项</th><th>班级</th><th>时间</th><th></th></tr></thead>
           <tbody id="recordBody"></tbody>
         </table>
@@ -811,6 +832,20 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="btn-row">
         <button id="exportCsv" class="btn">导出 CSV</button>
         <button id="clearRecords" class="btn danger">清空记录</button>
+      </div>
+      <div class="divider"></div>
+      <div class="field">
+        <label>撤销 / 恢复</label>
+        <div class="desc" style="margin:0 0 10px">撤销会把最近一次抽奖的几位整批退回可抽池；恢复再整批拿回记录。改动先暂存，点「保存本次操作」才生效。</div>
+        <div class="btn-row" style="margin-bottom:8px">
+          <button id="undoDraw" class="btn">撤销上次抽奖</button>
+          <button id="redoDraw" class="btn">恢复上次抽奖</button>
+        </div>
+        <div class="btn-row">
+          <button id="saveUndo" class="btn primary" disabled>保存本次操作</button>
+          <button id="discardUndo" class="btn" style="display:none">放弃改动</button>
+        </div>
+        <div id="undoStatus" class="undo-status"></div>
       </div>
       <div class="desc" style="margin-top:12px">删除某条记录后，若开启“防重复中奖”，该班级会重新回到星环上。</div>
     </div>
@@ -904,6 +939,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   var KEY_WINNERS = 'gala_lottery_winners_v1';
   var KEY_VAULT = 'gala_lottery_vault_v1';      // 隐藏菜单密码
   var KEY_RIG = 'gala_lottery_rig_v1';          // 内定名单（不参与任何导出）
+  var KEY_UNDO = 'gala_lottery_undo_v1';        // 已撤销、可以恢复回来的抽奖批次
 
   var DEFAULT_SETTINGS = {
     noRepeat: true,
@@ -980,8 +1016,53 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       idx = settings.rounds.findIndex(function (r) { return r.name === w.round; });
       if (idx < 0) idx = 0;
     }
-    return { name: String(w.name).trim(), round: String(w.round || settings.rounds[idx].name), roundIdx: idx, time: w.time || '' };
+    return { name: String(w.name).trim(), round: String(w.round || settings.rounds[idx].name), roundIdx: idx, time: w.time || '', drawId: parseInt(w.drawId, 10) || 0 };
   });
+  /* 每一次「按空格 / 点开始抽奖」= 一次抽奖，同一批的人共用一个 drawId。
+     老版本记录没有 drawId，按「奖项 + 时间」把它们归回各自的批次。 */
+  var nextDrawId = 1;
+  (function migrateDrawIds() {
+    var anyId = winners.some(function (w) { return w.drawId > 0; });
+    winners.forEach(function (w) { if (w.drawId >= nextDrawId) nextDrawId = w.drawId + 1; });
+    if (anyId) {
+      var seq = nextDrawId, lastKey = null;
+      winners.forEach(function (w) {
+        if (w.drawId > 0) return;
+        var key = w.roundIdx + '|' + w.time;
+        if (key !== lastKey) { seq++; lastKey = key; }
+        w.drawId = seq;
+      });
+      nextDrawId = seq + 1;
+    } else {
+      var legacySeq = 0, legacyKey = null;
+      winners.forEach(function (w) {
+        var key = w.roundIdx + '|' + w.time;
+        if (key !== legacyKey) { legacySeq++; legacyKey = key; }
+        w.drawId = legacySeq;
+      });
+      nextDrawId = legacySeq + 1;
+    }
+  })();
+
+  /* 撤销 / 恢复：撤销只是把整批中奖记录挪进 undoStack（这些人因为「防重复中奖」
+     自动回到可抽池），恢复再整批搬回来。改动先暂存，点「保存本次操作」才写入记录。 */
+  var undoStack = loadJSON(KEY_UNDO, []);
+  if (!Array.isArray(undoStack)) undoStack = [];
+  undoStack = undoStack.filter(function (g) { return g && Array.isArray(g.items) && g.items.length; }).map(function (g) {
+    return {
+      drawId: parseInt(g.drawId, 10) || 0,
+      round: String(g.round || ''),
+      roundIdx: parseInt(g.roundIdx, 10) || 0,
+      time: g.time || '',
+      items: g.items.filter(function (w) { return w && String(w.name || '').trim(); }).map(function (w) {
+        return { name: String(w.name).trim(), round: String(w.round || g.round || ''), roundIdx: parseInt(w.roundIdx, 10) || 0, time: w.time || g.time || '', drawId: parseInt(w.drawId, 10) || parseInt(g.drawId, 10) || 0 };
+      })
+    };
+  }).filter(function (g) { return g.items.length; });
+  undoStack.forEach(function (g) {
+    g.items.forEach(function (w) { if (w.drawId >= nextDrawId) nextDrawId = w.drawId + 1; });
+  });
+  var preview = null;   // { winners: [...], undo: [...] }：撤销/恢复的暂存结果，未保存前不写记录
 
   var participants = [];
   var dirHandle = null;
@@ -1003,6 +1084,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
   function saveSettings() { saveJSON(KEY_SETTINGS, settings); }
   function saveWinners() { saveJSON(KEY_WINNERS, winners); }
+  function saveUndo() { saveJSON(KEY_UNDO, undoStack); }
   function rndInt(n) {
     if (n <= 0) return 0;
     var cryptoObj = window.crypto || window.msCrypto;
@@ -2626,6 +2708,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   }
   function startDraw() {
     if (rolling || settling) return;
+    // 撤销/恢复还没保存时先别抽，否则容易把刚撤销的人又抽进来
+    if (preview) { toast('有未保存的撤销 / 恢复，请先在管理后台「中奖记录」点「保存本次操作」'); return; }
     closeAdmin();
     setMoreOpen(false);
     if (!participants.length) { toast('请先选择照片文件夹并加载名单'); return; }
@@ -2703,9 +2787,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     $('#rollHint').textContent = '等待开始';
     document.body.classList.add('is-freeze');
     var now = new Date().toISOString();
+    var did = nextDrawId++;
     picked.forEach(function (p) {
-      winners.push({ name: p.name, round: r.name, roundIdx: roundIdx, time: now });
+      winners.push({ name: p.name, round: r.name, roundIdx: roundIdx, time: now, drawId: did });
     });
+    // 又抽了一次，之前撤销下来还没恢复的批次就作废了（避免同一人重复出现在记录里）
+    if (undoStack.length) { undoStack = []; saveUndo(); }
+    preview = null;
     saveWinners(); updateRoundUI(); renderHistory(); renderRecords();
     // 取景框停稳后先静置 0.4 秒，让观众看清框住的是谁，再放中奖信息
     setTimeout(function () {
@@ -3070,31 +3158,160 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     renderAdminData();
     toast('已加入 ' + added + ' 位参与者' + (skipped ? '，跳过 ' + skipped + ' 个重名' : '') + '，现在共 ' + participants.length + ' 位');
   }
+  /* ---------- 撤销 / 恢复上一次抽奖 ---------- */
+  function cloneWinner(w) {
+    return { name: w.name, round: w.round, roundIdx: w.roundIdx, time: w.time, drawId: w.drawId };
+  }
+  // 按 drawId 把记录切成「一次抽奖一组」
+  function groupDraws(list) {
+    var map = {}, out = [];
+    list.forEach(function (w) {
+      var key = String(w.drawId);
+      var g = map[key];
+      if (!g) {
+        g = map[key] = { drawId: w.drawId, round: w.round, roundIdx: w.roundIdx, time: w.time, items: [] };
+        out.push(g);
+      }
+      g.items.push(w);
+    });
+    out.sort(function (a, b) { return (a.drawId || 0) - (b.drawId || 0); });
+    return out;
+  }
+  function currentRecords() { return preview ? preview.winners : winners; }
+  function currentUndo() { return preview ? preview.undo : undoStack; }
+  function renderUndoBar() {
+    var src = currentRecords();
+    var groups = groupDraws(src);
+    var back = currentUndo().length;
+    var status = $('#undoStatus');
+    var saveBtn = $('#saveUndo');
+    var discard = $('#discardUndo');
+    var undoBtn = $('#undoDraw');
+    var redoBtn = $('#redoDraw');
+    if (saveBtn) saveBtn.disabled = !preview;
+    if (discard) discard.style.display = preview ? '' : 'none';
+    if (undoBtn) undoBtn.disabled = !groups.length;
+    if (redoBtn) redoBtn.disabled = !back;
+    if (!status) return;
+    status.classList.toggle('is-pending', !!preview);
+    if (preview) {
+      status.innerHTML = '已暂存：<b>' + groups.length + '</b> 次抽奖 / <b>' + src.length + '</b> 条记录，'
+        + '可恢复 <b>' + back + '</b> 次。点「保存本次操作」后才真正写入记录。';
+    } else if (groups.length) {
+      status.textContent = '当前共 ' + groups.length + ' 次抽奖 · 可撤销 ' + groups.length + ' 次 · 可恢复 ' + back + ' 次';
+    } else {
+      status.textContent = '还没有中奖记录' + (back ? ' · 可恢复 ' + back + ' 次' : '');
+    }
+  }
+  // 撤销：把最新一批中奖记录挪进 undoStack（这些人会因「防重复中奖」回到可抽池）
+  function stageUndo() {
+    var src = currentRecords();
+    var groups = groupDraws(src);
+    if (!groups.length) { toast('还没有可以撤销的抽奖'); return; }
+    var g = groups[groups.length - 1];
+    var key = String(g.drawId);
+    var kept = src.filter(function (w) { return String(w.drawId) !== key; });
+    var stack = currentUndo().concat([{ drawId: g.drawId, round: g.round, roundIdx: g.roundIdx, time: g.time, items: g.items.map(cloneWinner) }]);
+    if (stack.length > 200) stack = stack.slice(stack.length - 200);
+    preview = { winners: kept, undo: stack };
+    renderRecords();
+    toast('已暂存撤销：第 ' + groups.length + ' 次抽奖（' + g.items.length + ' 位），点「保存本次操作」生效');
+  }
+  // 恢复：把最近撤销的那一批整批搬回名单
+  function stageRedo() {
+    var back = currentUndo();
+    if (!back.length) { toast('没有可以恢复的抽奖'); return; }
+    var g = back[back.length - 1];
+    var src = currentRecords();
+    preview = { winners: src.concat(g.items.map(cloneWinner)), undo: back.slice(0, -1) };
+    renderRecords();
+    toast('已暂存恢复：' + (g.round || '') + ' ' + g.items.length + ' 位，点「保存本次操作」生效');
+  }
+  function commitPreview() {
+    if (!preview) { toast('没有需要保存的操作'); return; }
+    // 恢复回来的一批要插回原来的时间位置，别落在最后
+    winners = preview.winners.slice().sort(function (a, b) { return (a.drawId || 0) - (b.drawId || 0); });
+    undoStack = preview.undo;
+    preview = null;
+    saveWinners(); saveUndo();
+    renderRecords(); renderHistory(); updateRoundUI(); renderPreview();
+    if (!rolling && !settling) backToRolling();
+    toast('已保存：中奖记录更新为 ' + winners.length + ' 条 / ' + groupDraws(winners).length + ' 次抽奖');
+  }
+  function discardPreview() {
+    if (!preview) return;
+    preview = null;
+    renderRecords();
+    toast('已放弃本次改动，记录没有变化');
+  }
+  function remapUndoAfterRoundDelete(i) {
+    function fix(list) {
+      return list.filter(function (g) { return g.roundIdx !== i; }).map(function (g) {
+        if (g.roundIdx > i) g.roundIdx -= 1;
+        g.items.forEach(function (w) { w.roundIdx = g.roundIdx; });
+        return g;
+      });
+    }
+    undoStack = fix(undoStack);
+    if (preview) preview.undo = fix(preview.undo);
+    saveUndo();
+  }
   function renderRecords() {
     var body = $('#recordBody');
+    if (!body) return;
     body.innerHTML = '';
-    $('#recordCount').textContent = String(winners.length);
-    winners.slice().reverse().forEach(function (w) {
-      var tr = document.createElement('tr');
-      var td1 = document.createElement('td'); td1.textContent = w.round || '-';
-      var td2 = document.createElement('td'); td2.textContent = w.name;
-      var td3 = document.createElement('td'); td3.textContent = fmtTime(w.time);
-      var td4 = document.createElement('td');
-      var btn = document.createElement('button');
-      btn.className = 'link-btn'; btn.textContent = '删除';
-      btn.addEventListener('click', function () {
-        armButton(btn, '确认？', function () {
-          var at = winners.indexOf(w);
-          if (at < 0) return;
-          winners.splice(at, 1);
-          saveWinners(); renderRecords(); renderHistory(); updateRoundUI(); renderPreview();
-          toast('已删除「' + w.name + '」的中奖记录');
-        }, { tone: 'danger' });
+    var src = currentRecords();
+    var groups = groupDraws(src);
+    $('#recordCount').textContent = String(src.length);
+    if ($('#recordDrawCount')) $('#recordDrawCount').textContent = String(groups.length);
+    if (!src.length) {
+      var empty = document.createElement('tr');
+      var etd = document.createElement('td');
+      etd.colSpan = 4; etd.className = 'record-empty';
+      etd.textContent = preview ? '本次操作后就没有中奖记录了，点「保存本次操作」生效。' : '还没有中奖记录。';
+      empty.appendChild(etd); body.appendChild(empty);
+    }
+    groups.slice().reverse().forEach(function (g, gi) {
+      var no = groups.length - gi;
+      var hr = document.createElement('tr');
+      hr.className = 'record-group';
+      var htd = document.createElement('td');
+      htd.colSpan = 4;
+      var noEl = document.createElement('span');
+      noEl.className = 'rg-no'; noEl.textContent = '第 ' + no + ' 次抽奖';
+      var rdEl = document.createElement('span');
+      rdEl.className = 'rg-round'; rdEl.textContent = g.round || '-';
+      var mtEl = document.createElement('span');
+      mtEl.className = 'rg-meta';
+      mtEl.textContent = (fmtTime(g.time) ? fmtTime(g.time) + ' · ' : '') + g.items.length + ' 位';
+      htd.appendChild(noEl); htd.appendChild(rdEl); htd.appendChild(mtEl);
+      hr.appendChild(htd); body.appendChild(hr);
+      g.items.forEach(function (w) {
+        var tr = document.createElement('tr');
+        tr.className = 'record-item';
+        var td1 = document.createElement('td'); td1.textContent = w.round || '-';
+        var td2 = document.createElement('td'); td2.textContent = w.name;
+        var td3 = document.createElement('td'); td3.textContent = fmtTime(w.time);
+        var td4 = document.createElement('td');
+        var btn = document.createElement('button');
+        btn.className = 'link-btn'; btn.textContent = '删除';
+        btn.addEventListener('click', function () {
+          armButton(btn, '确认？', function () {
+            var list = currentRecords();
+            var at = list.indexOf(w);
+            if (at < 0) return;
+            list.splice(at, 1);
+            if (preview) { renderRecords(); toast('已从暂存结果里删掉「' + w.name + '」，点「保存本次操作」生效'); return; }
+            saveWinners(); renderRecords(); renderHistory(); updateRoundUI(); renderPreview();
+            toast('已删除「' + w.name + '」的中奖记录');
+          }, { tone: 'danger' });
+        });
+        td4.appendChild(btn);
+        tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
+        body.appendChild(tr);
       });
-      td4.appendChild(btn);
-      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
-      body.appendChild(tr);
     });
+    renderUndoBar();
   }
   function renderRounds() {
     var box = $('#roundList');
@@ -3146,6 +3363,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
             if (w.roundIdx > i) w.roundIdx -= 1;
             return w;
           });
+          remapUndoAfterRoundDelete(i);
           settings.rounds.splice(i, 1);
           if (settings.currentRound > i) settings.currentRound -= 1;
           else if (settings.currentRound === i) settings.currentRound = Math.min(i, settings.rounds.length - 1);
@@ -3370,8 +3588,40 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   });
   $('#clearRecords').addEventListener('click', function () {
     armButton(this, '确认清空记录？', function () {
-      winners = []; saveWinners(); renderRecords(); renderHistory(); updateRoundUI(); renderPreview(); toast('记录已清空');
+      winners = []; undoStack = []; preview = null;
+      saveWinners(); saveUndo();
+      renderRecords(); renderHistory(); updateRoundUI(); renderPreview(); toast('记录已清空');
     }, { tone: 'danger' });
+  });
+  /* 撤销 / 恢复 / 保存：都是「点一次闪一下、再点一次才执行」 */
+  $('#undoDraw').addEventListener('click', function () {
+    if (rolling || settling) { toast('请先停止当前抽奖'); return; }
+    var self = this;
+    var groups = groupDraws(currentRecords());
+    if (!groups.length) { toast('还没有可以撤销的抽奖'); return; }
+    var g = groups[groups.length - 1];
+    armButton(self, '确认撤销 ' + g.items.length + ' 位？', function () {
+      stageUndo();
+    }, { tone: 'danger' });
+  });
+  $('#redoDraw').addEventListener('click', function () {
+    if (rolling || settling) { toast('请先停止当前抽奖'); return; }
+    var back = currentUndo();
+    if (!back.length) { toast('没有可以恢复的抽奖'); return; }
+    var g = back[back.length - 1];
+    armButton(this, '确认恢复 ' + g.items.length + ' 位？', function () {
+      stageRedo();
+    });
+  });
+  $('#saveUndo').addEventListener('click', function () {
+    if (rolling || settling) { toast('请先停止当前抽奖'); return; }
+    if (!preview) { toast('没有需要保存的操作'); return; }
+    armButton(this, '确认保存？', function () {
+      commitPreview();
+    });
+  });
+  $('#discardUndo').addEventListener('click', function () {
+    discardPreview();
   });
   $('#exportJson').addEventListener('click', function () {
     download(new Blob([JSON.stringify(participants.map(function (p) { return p.name; }), null, 2)], { type: 'application/json' }), '参与者名单.json');
@@ -3400,10 +3650,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     armButton(this, '再点一次全部清空', function () {
       settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
       winners = [];
+      undoStack = []; preview = null;
       pendingBatch = []; pendingIndex = 0;
       clearRoster();                 // 参与者名单也一起清掉（含手动添加的名字）
       idbClear('thumbs');            // 顺手清掉缩略图缓存
-      saveSettings(); saveWinners(); syncSettingsUI(); backToRolling(); renderHistory();
+      saveSettings(); saveWinners(); saveUndo(); syncSettingsUI(); backToRolling(); renderHistory(); renderRecords();
       toast('已恢复默认设置，名单与中奖记录都已清空');
     }, { tone: 'danger' });
   });
