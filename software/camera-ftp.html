@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>相机 FTP 助手 · 软件分享</title>
+<meta name="description" content="相机 FTP 助手 —— 菜单栏里的轻量 FTP 服务。打开即启动，相机拍完即传，每张照片一条进度。">
+<style>
+  :root{
+    --bg:#070b18; --bg2:#0d1630; --gold:#f6d68a; --gold-deep:#c99a3c;
+    --ink:#f3f6ff; --muted:#96a3c4; --dim:#6c7899;
+    --line:rgba(246,214,138,.22);
+    --card:rgba(255,255,255,.035);
+    --card-line:rgba(255,255,255,.09);
+    --serif:"Songti SC","STSong","Noto Serif CJK SC",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:var(--sans);color:var(--ink);line-height:1.6;
+    background:
+      radial-gradient(1000px 680px at 10% -6%,rgba(74,110,220,.24),transparent 62%),
+      radial-gradient(900px 640px at 92% 26%,rgba(122,88,201,.14),transparent 62%),
+      radial-gradient(900px 680px at 80% 118%,rgba(201,154,60,.15),transparent 62%),
+      linear-gradient(165deg,var(--bg) 0%,var(--bg2) 52%,#050812 100%);
+    min-height:100vh;padding:34px 24px 56px;overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.42;
+    background-image:radial-gradient(1px 1px at 18% 22%,#fff,transparent),
+      radial-gradient(1px 1px at 74% 14%,#fff,transparent),
+      radial-gradient(1px 1px at 88% 64%,#fff,transparent),
+      radial-gradient(1px 1px at 26% 78%,#fff,transparent),
+      radial-gradient(1px 1px at 58% 46%,#fff,transparent),
+      radial-gradient(1px 1px at 42% 92%,#fff,transparent);
+  }
+  a{color:inherit}
+  .wrap{position:relative;z-index:1;max-width:880px;margin:0 auto}
+
+  /* 顶部导航 */
+  .topnav{display:flex;justify-content:space-between;align-items:center;margin-bottom:56px}
+  .back{
+    display:inline-flex;align-items:center;gap:8px;text-decoration:none;
+    color:rgba(150,163,196,.62);font-size:12.5px;letter-spacing:.14em;
+    transition:color .25s ease,gap .25s ease;
+  }
+  .back:hover{color:var(--gold);gap:11px}
+  .crumb{font-size:11.5px;letter-spacing:.18em;color:rgba(150,163,196,.4)}
+
+  /* 头图 */
+  .hero{display:flex;align-items:center;gap:30px;margin-bottom:44px}
+  .hero-icon{
+    flex:0 0 auto;width:116px;height:116px;border-radius:27px;
+    box-shadow:0 22px 54px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.09),
+               0 0 70px rgba(96,140,255,.18);
+  }
+  .hero-txt{flex:1 1 auto;min-width:0}
+  .kicker{margin:0 0 8px;font-size:11px;letter-spacing:.34em;color:var(--gold-deep);text-transform:uppercase}
+  .hero h1{
+    margin:0 0 8px;font-family:var(--serif);font-weight:600;letter-spacing:.08em;
+    font-size:clamp(30px,4vw,44px);line-height:1.2;
+    background:linear-gradient(180deg,#fff 14%,var(--gold) 98%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .tagline{margin:0;color:var(--muted);font-size:14.5px;letter-spacing:.06em}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .meta span{
+    font-size:11px;letter-spacing:.08em;color:rgba(150,163,196,.86);
+    padding:3px 10px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.035);
+  }
+
+  /* 下载区 */
+  .cta{
+    display:flex;flex-wrap:wrap;align-items:center;gap:16px;
+    padding:22px 26px;margin-bottom:12px;border-radius:20px;
+    border:1px solid rgba(246,214,138,.24);
+    background:linear-gradient(150deg,rgba(26,36,70,.72),rgba(10,15,34,.88));
+    box-shadow:0 16px 44px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .dl{
+    display:inline-flex;align-items:center;gap:10px;
+    padding:13px 24px;border-radius:12px;text-decoration:none;
+    font-size:15px;font-weight:600;letter-spacing:.06em;color:#1b1305;
+    background:linear-gradient(180deg,#ffe4a6,var(--gold) 55%,#e7bd68);
+    box-shadow:0 10px 28px rgba(246,214,138,.22),inset 0 1px 0 rgba(255,255,255,.5);
+    transition:transform .22s ease,box-shadow .22s ease,filter .22s ease;
+  }
+  .dl svg{width:17px;height:17px}
+  .dl:hover,.dl:focus-visible{
+    transform:translateY(-2px);filter:brightness(1.04);outline:none;
+    box-shadow:0 16px 38px rgba(246,214,138,.32),inset 0 1px 0 rgba(255,255,255,.55);
+  }
+  .cta-info{flex:1 1 220px;min-width:0}
+  .cta-info strong{display:block;font-size:13px;font-weight:600;color:var(--ink);letter-spacing:.04em}
+  .cta-info span{display:block;font-size:12px;color:var(--dim);margin-top:3px}
+  .fineprint{margin:0 0 54px;font-size:11.5px;color:var(--dim);letter-spacing:.02em}
+  .fineprint code{
+    font-family:var(--mono);font-size:11px;color:rgba(246,214,138,.82);
+    background:rgba(255,255,255,.04);padding:2px 6px;border-radius:5px;
+    word-break:break-all;
+  }
+
+  /* 截图画廊 */
+  .shots{
+    display:flex;justify-content:center;align-items:flex-start;gap:26px;margin-bottom:20px;
+  }
+  .shot{
+    flex:0 1 318px;min-width:0;text-align:center;
+  }
+  .shot-frame{
+    position:relative;border-radius:22px;padding:0;overflow:hidden;
+    border:1px solid rgba(255,255,255,.09);
+    background:linear-gradient(160deg,#1a2444,#0d132a);
+    box-shadow:0 24px 60px rgba(0,0,0,.42),0 0 60px rgba(84,120,220,.10);
+    transition:transform .35s ease,border-color .35s ease;
+  }
+  .shot:hover .shot-frame{transform:translateY(-4px);border-color:rgba(246,214,138,.34)}
+  .shot img{display:block;width:100%;height:auto}
+  .shot figcaption{margin-top:13px;font-size:12px;color:var(--muted);letter-spacing:.04em;line-height:1.6}
+  .shot figcaption b{display:block;color:var(--ink);font-weight:600;font-size:12.5px;margin-bottom:2px}
+
+  /* 菜单栏状态三连 */
+  .states{
+    display:flex;justify-content:center;flex-wrap:wrap;gap:14px;margin:28px 0 58px;
+  }
+  .state{
+    display:flex;align-items:center;gap:12px;
+    padding:10px 16px 10px 10px;border-radius:14px;
+    border:1px solid var(--card-line);background:var(--card);
+  }
+  .state img{width:96px;height:56px;display:block;border-radius:9px}
+  .state b{display:block;font-size:12.5px;font-weight:600;letter-spacing:.08em}
+  .state span{display:block;font-size:11px;color:var(--dim);margin-top:2px;letter-spacing:.04em}
+
+  /* 通用分区标题 */
+  .sec{margin-bottom:54px}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:22px}
+  .sec-head .no{font-family:var(--serif);font-size:15px;color:var(--gold-deep);letter-spacing:.06em}
+  .sec-head h2{margin:0;font-family:var(--serif);font-size:23px;font-weight:600;letter-spacing:.12em}
+  .sec-head .sub{margin-left:auto;font-size:11.5px;color:var(--dim);letter-spacing:.12em}
+
+  /* 特性卡片 */
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .feat{
+    position:relative;padding:20px 22px;border-radius:18px;
+    border:1px solid var(--card-line);background:linear-gradient(155deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
+    transition:border-color .3s ease,transform .3s ease,background .3s ease;
+  }
+  .feat:hover{border-color:rgba(246,214,138,.30);transform:translateY(-3px)}
+  .feat .ico{
+    width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+    margin-bottom:13px;color:var(--gold);
+    background:rgba(246,214,138,.08);border:1px solid rgba(246,214,138,.18);
+  }
+  .feat .ico svg{width:16px;height:16px}
+  .feat h3{margin:0 0 6px;font-size:14.5px;font-weight:600;letter-spacing:.05em}
+  .feat p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.75}
+
+  /* 连接步骤 */
+  .steps{counter-reset:step;display:flex;flex-direction:column;gap:12px}
+  .step{
+    position:relative;padding:18px 22px 18px 62px;border-radius:16px;
+    border:1px solid var(--card-line);background:var(--card);
+  }
+  .step::before{
+    counter-increment:step;content:counter(step,decimal-leading-zero);
+    position:absolute;left:20px;top:18px;
+    font-family:var(--serif);font-size:16px;color:var(--gold);opacity:.9;
+  }
+  .step h3{margin:0 0 4px;font-size:14px;font-weight:600;letter-spacing:.05em}
+  .step p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.75}
+  .step em{font-style:normal;color:rgba(246,214,138,.9);font-family:var(--mono);font-size:12px}
+  .tip{
+    margin-top:14px;padding:14px 18px;border-radius:14px;font-size:12px;color:var(--dim);
+    border:1px dashed rgba(255,255,255,.10);background:rgba(255,255,255,.02);line-height:1.8;
+  }
+
+  /* 规格表 */
+  .spec{
+    border-radius:18px;overflow:hidden;
+    border:1px solid var(--card-line);background:var(--card);
+  }
+  .spec div{
+    display:flex;gap:18px;padding:13px 20px;font-size:12.5px;line-height:1.7;
+    border-top:1px solid rgba(255,255,255,.055);
+  }
+  .spec div:first-child{border-top:0}
+  .spec dt{flex:0 0 84px;color:var(--dim);letter-spacing:.1em}
+  .spec dd{margin:0;color:var(--muted)}
+
+  /* 安装说明 */
+  .install-list{margin:0 0 14px;padding:0 0 0 20px;color:var(--muted);font-size:13px;line-height:2}
+  .install-list li::marker{color:var(--gold-deep)}
+  .code{
+    position:relative;padding:14px 18px;border-radius:12px;
+    font-family:var(--mono);font-size:11.5px;color:rgba(246,214,138,.88);
+    background:rgba(4,8,20,.6);border:1px solid rgba(255,255,255,.08);
+    overflow-x:auto;white-space:nowrap;
+  }
+  .code .cmt{color:rgba(150,163,196,.55)}
+
+  /* 小记 */
+  .note{
+    position:relative;padding:24px 28px 24px 30px;border-radius:18px;
+    border:1px solid rgba(246,214,138,.16);
+    background:linear-gradient(150deg,rgba(246,214,138,.055),rgba(255,255,255,.015));
+  }
+  .note::before{
+    content:"“";position:absolute;left:14px;top:2px;font-family:var(--serif);
+    font-size:44px;color:rgba(246,214,138,.30);line-height:1;
+  }
+  .note p{margin:0;font-size:13px;color:var(--muted);line-height:1.9}
+  .note .sig{margin-top:10px;font-size:11.5px;color:var(--dim);letter-spacing:.1em}
+
+  .foot{
+    display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
+    padding-top:22px;border-top:1px solid rgba(255,255,255,.07);
+    font-size:11.5px;letter-spacing:.12em;color:rgba(108,120,153,.7);
+  }
+  .foot a{text-decoration:none;color:rgba(150,163,196,.62);transition:color .25s}
+  .foot a:hover{color:var(--gold)}
+
+  /* 入场动效 */
+  .reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){
+    .reveal{opacity:1;transform:none;transition:none}
+    html{scroll-behavior:auto}
+  }
+
+  @media (max-width:720px){
+    body{padding:24px 18px 44px}
+    .topnav{margin-bottom:38px}
+    .hero{flex-direction:column;align-items:flex-start;gap:18px;margin-bottom:34px}
+    .hero-icon{width:88px;height:88px;border-radius:21px}
+    .grid{grid-template-columns:1fr}
+    .shots{flex-direction:column;align-items:center;gap:30px}
+    .shot{flex-basis:auto;width:min(340px,88vw)}
+    .cta{padding:18px}
+    .dl{width:100%;justify-content:center}
+    .sec-head .sub{display:none}
+    .fineprint{margin-bottom:40px}
+    .spec div{flex-direction:column;gap:2px}
+    .spec dt{flex-basis:auto}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="topnav">
+      <a class="back" href="index.html">← 软件分享</a>
+      <span class="crumb">相机 FTP 助手 · v1.6</span>
+    </nav>
+
+    <!-- 头部 -->
+    <header class="hero reveal">
+      <img class="hero-icon" src="assets/icon.png" alt="相机 FTP 助手图标">
+      <div class="hero-txt">
+        <p class="kicker">Menu-bar Utility · macOS</p>
+        <h1>相机 FTP 助手</h1>
+        <p class="tagline">菜单栏里的轻量 FTP 服务 —— 打开即启动，相机拍完即传。</p>
+        <div class="meta">
+          <span>v1.6</span>
+          <span>macOS 14+</span>
+          <span>Apple 芯片</span>
+          <span>约 1.2 MB</span>
+          <span>零依赖 · 完全本地</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 下载 -->
+    <section class="cta reveal">
+      <a class="dl" href="downloads/CameraFTP-Assistant-1.6-macOS.zip" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+        下载 macOS 版
+      </a>
+      <div class="cta-info">
+        <strong>相机FTP助手 v1.6 · Apple 芯片 · 解压即用</strong>
+        <span>551 KB · .zip · 自签名，无需登录</span>
+      </div>
+    </section>
+    <p class="fineprint reveal">首次打开如被系统拦截，请右键应用选择「打开」，或在终端执行 <code>xattr -dr com.apple.quarantine "/Applications/相机 FTP 助手.app"</code></p>
+
+    <!-- 截图 -->
+    <section class="shots reveal">
+      <figure class="shot">
+        <div class="shot-frame"><img src="assets/shot-main.png" alt="相机 FTP 助手主面板：状态、连接地址、启动停止、根目录与端口、账户"></div>
+        <figcaption><b>一屏尽览</b>状态、地址、账户与设置都在这一小块里，打开即运行</figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="shot-frame"><img src="assets/shot-records.png" alt="记录面板：每张照片一行进度条，显示 76% 与 100%"></div>
+        <figcaption><b>逐张进度</b>每张照片一行，整行进度条从 0 走到 100%，传完点文件夹即在访达中定位</figcaption>
+      </figure>
+    </section>
+
+    <section class="states reveal" aria-label="菜单栏图标状态">
+      <div class="state">
+        <img src="assets/state-running.png" alt="运行中">
+        <div><b>运行中</b><span>绿点</span></div>
+      </div>
+      <div class="state">
+        <img src="assets/state-transfer.png" alt="传输中">
+        <div><b>传输中</b><span>橙点</span></div>
+      </div>
+      <div class="state">
+        <img src="assets/state-stopped.png" alt="已关闭">
+        <div><b>已关闭</b><span>红点</span></div>
+      </div>
+    </section>
+
+    <!-- 特性 -->
+    <section class="sec reveal">
+      <div class="sec-head">
+        <span class="no">01</span>
+        <h2>为什么是它</h2>
+        <span class="sub">小而顺手的几个细节</span>
+      </div>
+      <div class="grid">
+        <article class="feat">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/></svg></div>
+          <h3>打开即启动，退出即停止</h3>
+          <p>打开软件服务自动开始，不用再点一次「启动」；关掉软件，端口和服务一并释放，不留后台。</p>
+        </article>
+        <article class="feat">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg></div>
+          <h3>菜单栏常驻，状态一眼可见</h3>
+          <p>顶栏只有一个小相机和 FTP 字样，右上角小圆点区分状态：绿＝运行中、橙＝传输中、红＝已关闭。</p>
+        </article>
+        <article class="feat">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg></div>
+          <h3>地址和密码都摆在明面上</h3>
+          <p>面板顶部直接显示完整的 <code>ftp://用户名@IP:端口</code>，一键复制；密码默认明文可见，点眼睛图标可随时隐藏。</p>
+        </article>
+        <article class="feat">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><rect x="7" y="9" width="4" height="7" rx="1"/><rect x="13" y="6" width="4" height="10" rx="1"/></svg></div>
+          <h3>每张照片，一条完整进度</h3>
+          <p>记录区一行一张照片：文件名、整行填充的进度条和百分比；下载或上传中断会标红，不会悄悄失败。</p>
+        </article>
+        <article class="feat">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/><path d="M5 19h4"/></svg></div>
+          <h3>传完一键定位</h3>
+          <p>每条完成的记录右侧都有一个小文件夹按钮，点一下就在访达中选中这张照片，省去翻目录。</p>
+        </article>
+        <article class="feat">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+          <h3>全部传完，响一声“叮咚”</h3>
+          <p>所有传输结束时播放一声两音提示，不用一直盯着屏幕；不需要时可在面板底部取消勾选。</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 怎么连 -->
+    <section class="sec reveal">
+      <div class="sec-head">
+        <span class="no">02</span>
+        <h2>相机怎么连</h2>
+        <span class="sub">三步，一次设置</span>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <h3>启动服务，选好接收文件夹</h3>
+          <p>打开「相机 FTP 助手」，服务默认已经自动运行。点「根目录」可以选择照片存放位置，默认是 <em>~/Pictures/FTP上传</em>。</p>
+        </div>
+        <div class="step">
+          <h3>在相机的 FTP 传输设置里填上这些</h3>
+          <p>服务器地址：面板顶部显示的 IP（形如 <em>192.168.0.98</em>）· 端口：<em>2121</em> · 用户名 / 密码：照抄「账户」区 · 模式选「被动（PASV）」。保存后即可连接。</p>
+        </div>
+        <div class="step">
+          <h3>拍一张，或者选几张上传</h3>
+          <p>回到「记录」区域，就能看到每张照片的进度条从 0% 走到 100%；传完点右侧文件夹图标即可在访达中找到它。</p>
+        </div>
+      </div>
+      <p class="tip">相机和 Mac 需要连在同一个 Wi‑Fi / 局域网里；建议在路由器为这台 Mac 绑定固定 IP，避免地址变化。支持内置 FTP 传输功能的机型（索尼、佳能、尼康、富士、松下等部分型号）都可以使用，具体以相机菜单为准。</p>
+    </section>
+
+    <!-- 细节 -->
+    <section class="sec reveal">
+      <div class="sec-head">
+        <span class="no">03</span>
+        <h2>规格与细节</h2>
+      </div>
+      <dl class="spec">
+        <div><dt>系统</dt><dd>macOS 14 Sonoma 及以上 · Apple 芯片（arm64）</dd></div>
+        <div><dt>体积</dt><dd>约 1.2 MB，单个原生应用，零第三方依赖</dd></div>
+        <div><dt>协议</dt><dd>自写 BSD Socket FTP 服务端：PASV / EPSV / PORT / EPRT，STOR / APPE / RETR / REST，MLSD / MLST / LIST / NLST，UTF‑8 文件名、断点续传、多路并发</dd></div>
+        <div><dt>权限</dt><dd>可读可写 / 只读；匿名访问可设为禁止 / 只读 / 可读可写</dd></div>
+        <div><dt>设置</dt><dd>接收文件夹、端口、用户名、密码、权限、自动启动、提示音全部自动保存</dd></div>
+        <div><dt>隐私</dt><dd>完全在本机运行，不联网、不上传、不收集任何数据</dd></div>
+      </dl>
+    </section>
+
+    <!-- 安装说明 -->
+    <section class="sec reveal" id="install">
+      <div class="sec-head">
+        <span class="no">04</span>
+        <h2>安装说明</h2>
+      </div>
+      <ol class="install-list">
+        <li>点击上方按钮下载 zip 并解压，得到「相机 FTP 助手.app」。</li>
+        <li>把它拖进「应用程序」文件夹。</li>
+        <li>首次打开若提示“无法验证开发者 / 已损坏”，请右键应用选择「打开」；如果仍然被拦截，请执行下方命令解除隔离。</li>
+        <li>首次启动若弹出“允许访问本地网络”，请点「允许」。</li>
+      </ol>
+      <div class="code"><span class="cmt"># 解除首次打开的系统隔离（只需一次）</span><br>xattr -dr com.apple.quarantine "/Applications/相机 FTP 助手.app"</div>
+    </section>
+
+    <!-- 小记 -->
+    <section class="sec reveal">
+      <div class="note">
+        <p>做它原因很简单：以前用的 FTP 服务器每次打开都要再点一次「启动服务」，密码框也永远是黑的看不清。索性就用 Swift 自己写了一个——菜单栏常驻、打开就能用，顺手把进度条、定位和提示音都加上了。</p>
+        <div class="sig">—— zanchengyao</div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <a href="index.html">← 返回软件分享</a>
+      <span>ZCY · 2026</span>
+    </footer>
+  </div>
+
+<script>
+  (function () {
+    var els = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) {
+      els.forEach(function (el) { el.classList.add('in'); });
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) {
+          e.target.classList.add('in');
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+    els.forEach(function (el, i) {
+      el.style.transitionDelay = (Math.min(i, 4) * 60) + 'ms';
+      io.observe(el);
+    });
+  })();
+</script>
+</body>
+</html>
