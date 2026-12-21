@@ -30,8 +30,27 @@ jobs:
           fi
 
           printf '%s\n%s\n' "$NEW" "$COMMIT" > starduel/VERSION
+
+          NAME="StarDuel-Offline-$NEW"
+          mkdir -p "pkg/$NAME" starduel/downloads
+          cp starduel/index.html "pkg/$NAME/$NAME.html"
+          cp upstream/使用说明.txt "pkg/$NAME/USAGE-zh.txt" 2>/dev/null || true
+          printf '%s\n' \
+            "星穹对决 NOVA $NEW · 课堂答题游戏" \
+            "================================" \
+            "" \
+            "1. 解压后双击 $NAME.html，用 Edge / Chrome 打开即可离线游玩，无需联网。" \
+            "2. 题库、班级名单、成绩记录保存在这台电脑的浏览器里；换电脑前请用游戏内的导出/备份功能带走。" \
+            "3. 玩法与课堂操作见在线图解手册：https://zcyweb.github.io/starduel/guide.html" \
+            "   （同目录 USAGE-zh.txt 是原作者的中文使用说明）" \
+            "4. 原作者：HiJiQiMao  https://github.com/HiJiQiMao/star-duel-classroom" \
+            "   本离线包仅重命名并打包，未改动游戏内容。" > "pkg/$NAME/README.txt"
+          rm -f starduel/downloads/StarDuel-Offline.zip
+          (cd pkg && zip -9 -q -r "$GITHUB_WORKSPACE/starduel/downloads/StarDuel-Offline.zip" "$NAME")
+          unzip -t -q starduel/downloads/StarDuel-Offline.zip
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add starduel/index.html starduel/guide.html starduel/VERSION
+          git add starduel/index.html starduel/guide.html starduel/VERSION starduel/downloads/StarDuel-Offline.zip
           git commit -m "同步星穹对决 $NEW（上游 $COMMIT）"
           git push

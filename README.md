@@ -4,7 +4,7 @@
 
 - **01 学生自助抽奖** → `/classic/`：学生自己点击抽奖，可设奖品数量与概率。
 - **02 大屏批量抽奖** → `/yaohua2001/`：活动/晚会现场批量开奖，可设奖项等级与人数；右上角角标「新版」。
-- **03 星穹对决**（课堂答题游戏，右上角角标「GAME」，卡片内直接有「进入游戏」和「图解手册」两个入口）→ `/starduel/`、`/starduel/guide.html`。
+- **03 星穹对决**（课堂答题游戏，右上角角标「GAME」）：**点卡片任意位置**进入游戏 `/starduel/`；卡片底部两个入口：「图解手册」→ `/starduel/guide.html`、「下载到本地」→ `/starduel/downloads/StarDuel-Offline.zip`（约 42 MB 离线包，解压后双击 HTML 直接玩，无需联网）。
 - 右下角「软件分享」入口保留 → `/software/`（相机 FTP 助手等小工具）。
 
 所有文件都是复制到本仓库里的静态文件，不依赖上游仓库在线与否；对方仓库删了也不影响本页。
@@ -13,7 +13,7 @@
 index.html          入口页（三张卡片 + 右下角软件分享）
 classic/            学生自助抽奖（气泡舞台，浅色/深色双主题）
 yaohua2001/         大屏批量抽奖（星环版，单文件网页，logo 已内嵌）
-starduel/           星穹对决（游戏本体 index.html + 教师手册 guide.html + VERSION + README）
+starduel/           星穹对决（游戏本体 index.html + 教师手册 guide.html + downloads/StarDuel-Offline.zip 离线包 + VERSION + README）
 software/           软件分享（列表 + 详情 + 截图素材 + 下载包）
 scripts/            sync-starduel.sh：手动同步上游星穹对决
 scripts/github-workflow-sync-starduel.yml：GitHub Actions 每周自动同步模板
