@@ -28,7 +28,7 @@ GUIDE="$(ls "$TMP"/upstream/00-星穹对决-NOVA-*.html | head -1)"
 cp "$GUIDE" "$TMP/guide.new.html"
 
 if cmp -s "$TMP/index.new.html" "$STARDUEL/index.html" && cmp -s "$TMP/guide.new.html" "$STARDUEL/guide.html"; then
-  echo "星穹对决已是最新（$NEW，上游 $COMMIT）"
+  echo "星穹对决已是最新（${NEW}，上游 ${COMMIT}）"
   exit 0
 fi
 
@@ -57,5 +57,5 @@ rm -f "$STARDUEL/downloads/StarDuel-Offline.zip"
 unzip -t -q "$STARDUEL/downloads/StarDuel-Offline.zip"
 
 cd "$ROOT"
-echo "已同步到 $NEW（上游 $COMMIT），检查后提交："
+echo "已同步到 ${NEW}（上游 ${COMMIT}），检查后提交："
 git status --short starduel/

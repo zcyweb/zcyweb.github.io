@@ -31,7 +31,7 @@
       radial-gradient(1px 1px at 55% 55%,#fff,transparent);
     background-size:100% 100%;
   }
-  .wrap{position:relative;z-index:1;width:100%;max-width:1120px;text-align:center}
+  .wrap{position:relative;z-index:1;width:100%;max-width:1400px;text-align:center}
   .eyebrow{
     margin:0 0 10px;font-size:13px;letter-spacing:.42em;color:var(--gold-deep);
     text-transform:uppercase;
@@ -44,9 +44,9 @@
   }
   .rule{width:96px;height:1px;margin:22px auto 16px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
   .lead{margin:0 0 44px;color:var(--muted);font-size:15px;letter-spacing:.16em}
-  .entries{display:flex;gap:26px;justify-content:center;flex-wrap:wrap}
+  .entries{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;width:100%;text-align:left}
   .entry{
-    position:relative;display:flex;flex-direction:column;width:340px;min-height:296px;padding:30px 30px 26px;
+    position:relative;display:flex;flex-direction:column;width:auto;min-height:300px;padding:28px 26px 24px;
     text-align:left;text-decoration:none;color:inherit;overflow:hidden;
     border:1px solid var(--line);border-radius:22px;
     background:linear-gradient(155deg,rgba(24,34,68,.86),rgba(11,16,36,.92));
@@ -107,10 +107,13 @@
     border:1px solid rgba(255,255,255,.18);border-radius:5px;
     font:12px/1.5 var(--sans);color:var(--muted);background:rgba(255,255,255,.05);
   }
+  @media (max-width:1180px){
+    .entries{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;max-width:780px;margin:0 auto}
+  }
   @media (max-width:760px){
     body{padding-top:34px}
-    .entries{gap:16px}
-    .entry{width:100%;min-height:0}
+    .entries{grid-template-columns:1fr;gap:16px}
+    .entry{min-height:0;padding:26px 24px 22px}
     .lead{margin-bottom:28px}
     .actions{padding-top:18px}
   }
@@ -181,9 +184,21 @@
           <a class="go" href="starduel/downloads/StarDuel-Offline.zip" download="星穹对决-离线版.zip" title="打包成压缩包（约 42 MB），解压后双击 HTML 即可离线玩">下载到本地<i></i></a>
         </div>
       </div>
+
+      <!-- 04 课堂游戏：点卡片任意位置进入游戏大厅；底部两个入口：玩法说明 / 下载到本地（离线压缩包） -->
+      <div class="entry">
+        <span class="badge tag-game">GAME</span>
+        <span class="num">04</span>
+        <h2><a class="entry-link" href="shanhai/index.html" title="点击卡片进入游戏">山海斗场</a></h2>
+        <p>课堂答题游戏合集：山海斗场是答题擂台对战，封神攻城是答题出兵攻城；支持单人挑战电脑、双人同屏，自带题库，也能导入 Excel 题包。</p>
+        <div class="actions">
+          <a class="go go-sub" href="shanhai/guide.html">玩法说明<i></i></a>
+          <a class="go" href="shanhai/downloads/Shanhai-Arena-Offline.zip" download="山海斗场-离线版.zip" title="打包成压缩包（约 47 MB），解压后双击 index.html 即可离线玩">下载到本地<i></i></a>
+        </div>
+      </div>
     </div>
 
-    <p class="hint">也可按 <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> 快速进入</p>
+    <p class="hint">也可按 <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> / <kbd>4</kbd> 快速进入</p>
   </div>
 
   <a class="soft-entry" href="software/index.html" title="一些小软件，随手分享">
@@ -196,6 +211,7 @@
     if (e.key === '1') location.href = 'classic/index.html';
     if (e.key === '2') location.href = 'yaohua2001/index.html';
     if (e.key === '3') location.href = 'starduel/index.html';
+    if (e.key === '4') location.href = 'shanhai/index.html';
   });
 </script>
 </body>

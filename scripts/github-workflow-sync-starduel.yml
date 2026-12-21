@@ -25,7 +25,7 @@ jobs:
           cp "$GUIDE" starduel/guide.html
 
           if git diff --quiet -- starduel/index.html starduel/guide.html; then
-            echo "星穹对决已是最新（$NEW，上游 $COMMIT），无需更新"
+            echo "星穹对决已是最新（${NEW}，上游 ${COMMIT}），无需更新"
             exit 0
           fi
 

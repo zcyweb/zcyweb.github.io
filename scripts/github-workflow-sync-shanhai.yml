@@ -1,0 +1,69 @@
+name: 同步山海斗场
+
+on:
+  schedule:
+    - cron: '37 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 拉取上游、构建并比对
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/willinzhang/shanhai-arena.git upstream
+          COMMIT="$(git -C upstream rev-parse --short HEAD)"
+          DATE="$(git -C upstream log -1 --format=%cd --date=format:%Y.%m.%d)"
+
+          (cd upstream && python3 -B tools/build_pages.py "$GITHUB_WORKSPACE/pages")
+          rm -f pages/.nojekyll
+
+          PAGES="index.html arena.html siege.html teacher.html hero-workshop.html assets media"
+          CHANGED=0
+          for item in $PAGES; do
+            if ! diff -rq "pages/$item" "shanhai/$item" >/dev/null 2>&1; then CHANGED=1; break; fi
+          done
+          if [ "$CHANGED" -eq 0 ]; then
+            echo "山海斗场已是最新（${DATE}，上游 ${COMMIT}），无需更新"
+            exit 0
+          fi
+
+          for item in $PAGES; do
+            rm -rf "shanhai/$item"
+            cp -R "pages/$item" "shanhai/$item"
+          done
+          printf '%s\n%s\n' "$DATE" "$COMMIT" > shanhai/VERSION
+
+          NAME="Shanhai-Arena-Offline"
+          STAGE="pkg/$NAME"
+          mkdir -p "$STAGE" shanhai/downloads
+          for item in $PAGES; do cp -R "shanhai/$item" "$STAGE/$item"; done
+          cp upstream/LICENSE "$STAGE/LICENSE"
+          cp upstream/THIRD_PARTY.md "$STAGE/THIRD_PARTY-zh.md"
+          printf '%s\n' \
+            "山海斗场 · 封神攻城（课堂答题游戏合集）" \
+            "==========================================" \
+            "" \
+            "1. 解压后双击 index.html，用 Edge / Chrome 打开即可离线游玩，无需联网。" \
+            "   index.html 游戏大厅 / arena.html 山海斗场 / siege.html 封神攻城" \
+            "   teacher.html 教师管理 / hero-workshop.html 角色工坊 / assets、media 素材" \
+            "2. 题库、题包、角色保存在这台电脑的浏览器里，换电脑前请在教师管理导出题包。" \
+            "   玩法说明：https://zcyweb.github.io/shanhai/guide.html" \
+            "3. 原作者：willinzhang  https://github.com/willinzhang/shanhai-arena" \
+            "   程序代码 MIT（见 LICENSE）；素材与题库授权见 THIRD_PARTY-zh.md。" \
+            "   本离线包仅重新打包，未改动游戏内容。" > "$STAGE/README.txt"
+          rm -f shanhai/downloads/Shanhai-Arena-Offline.zip
+          (cd pkg && zip -9 -q -r "$GITHUB_WORKSPACE/shanhai/downloads/Shanhai-Arena-Offline.zip" "$NAME")
+          unzip -t -q shanhai/downloads/Shanhai-Arena-Offline.zip
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add shanhai
+          git commit -m "同步山海斗场 $DATE（上游 $COMMIT）"
+          git push
