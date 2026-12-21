@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>达州市耀华中学 · 抽奖系统</title>
+<title>达州市耀华中学 · 实用工具</title>
 <style>
   :root{
     --bg:#070b18; --bg2:#0d1630; --gold:#f6d68a; --gold-deep:#c99a3c;
@@ -31,7 +31,7 @@
       radial-gradient(1px 1px at 55% 55%,#fff,transparent);
     background-size:100% 100%;
   }
-  .wrap{position:relative;z-index:1;width:100%;max-width:980px;text-align:center}
+  .wrap{position:relative;z-index:1;width:100%;max-width:1120px;text-align:center}
   .eyebrow{
     margin:0 0 10px;font-size:13px;letter-spacing:.42em;color:var(--gold-deep);
     text-transform:uppercase;
@@ -46,7 +46,7 @@
   .lead{margin:0 0 44px;color:var(--muted);font-size:15px;letter-spacing:.16em}
   .entries{display:flex;gap:26px;justify-content:center;flex-wrap:wrap}
   .entry{
-    position:relative;display:block;width:340px;min-height:292px;padding:30px 30px 26px;
+    position:relative;display:flex;flex-direction:column;width:340px;min-height:296px;padding:30px 30px 26px;
     text-align:left;text-decoration:none;color:inherit;overflow:hidden;
     border:1px solid var(--line);border-radius:22px;
     background:linear-gradient(155deg,rgba(24,34,68,.86),rgba(11,16,36,.92));
@@ -56,14 +56,15 @@
   .entry::after{
     content:"";position:absolute;left:-40%;top:-120%;width:80%;height:340%;
     background:linear-gradient(90deg,transparent,rgba(246,214,138,.10),transparent);
-    transform:rotate(24deg);transition:left .55s ease;
+    transform:rotate(24deg);transition:left .55s ease;pointer-events:none;
   }
-  .entry:hover,.entry:focus-visible{
-    transform:translateY(-8px);border-color:var(--gold);outline:none;
+  .entry:hover,.entry:focus-within{
+    transform:translateY(-8px);border-color:var(--gold);
     box-shadow:0 26px 70px rgba(0,0,0,.46),0 0 0 1px rgba(246,214,138,.20),
       0 0 44px rgba(246,214,138,.14),inset 0 1px 0 rgba(255,255,255,.10);
   }
-  .entry:hover::after,.entry:focus-visible::after{left:120%}
+  a.entry:focus-visible{outline:none}
+  .entry:hover::after,.entry:focus-within::after{left:120%}
   .num{
     font-family:var(--serif);font-size:58px;line-height:1;color:var(--gold);
     opacity:.82;letter-spacing:.02em;
@@ -71,9 +72,10 @@
   .entry h2{margin:20px 0 8px;font-size:24px;font-weight:600;letter-spacing:.06em}
   .entry p{margin:0;min-height:44px;color:var(--muted);font-size:14px;line-height:1.65}
   .go{
-    display:inline-flex;align-items:center;gap:10px;margin-top:22px;
-    color:var(--gold);font-size:14px;letter-spacing:.12em;
+    display:inline-flex;align-items:center;gap:10px;
+    color:var(--gold);font-size:14px;letter-spacing:.12em;text-decoration:none;
   }
+  .entry > .go{margin-top:22px}
   .go i{
     display:inline-block;width:28px;height:1px;background:var(--gold);position:relative;
     transition:width .28s ease;
@@ -82,11 +84,18 @@
     content:"";position:absolute;right:0;top:-3px;width:7px;height:7px;
     border-top:1px solid var(--gold);border-right:1px solid var(--gold);transform:rotate(45deg);
   }
-  .entry:hover .go i{width:44px}
+  a.entry:hover .go i,a.entry:focus-visible .go i{width:44px}
+  .actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px 24px;margin-top:auto;padding-top:20px}
+  .actions .go:hover i,.actions .go:focus-visible i{width:44px}
+  .actions .go:focus-visible{outline:none;text-shadow:0 0 18px rgba(246,214,138,.55)}
+  .actions .go-sub{opacity:.72}
+  .actions .go-sub:hover,.actions .go-sub:focus-visible{opacity:1}
   .badge{
     position:absolute;right:22px;top:24px;padding:5px 11px;border-radius:999px;
     font-size:11px;letter-spacing:.12em;color:#1a1206;background:var(--gold);
+    white-space:nowrap;
   }
+  .badge.tag-game{text-transform:uppercase;font-weight:700;letter-spacing:.16em}
   .hint{margin:38px 0 0;color:#6c7899;font-size:12px;letter-spacing:.14em}
   kbd{
     display:inline-block;min-width:22px;padding:2px 6px;margin:0 3px;
@@ -98,6 +107,7 @@
     .entries{gap:16px}
     .entry{width:100%;min-height:0}
     .lead{margin-bottom:28px}
+    .actions{padding-top:18px}
   }
   /* 右下角：软件分享（低饱和、低存在感） */
   .soft-entry{
@@ -135,9 +145,9 @@
 <body>
   <div class="wrap">
     <p class="eyebrow">达州市耀华中学</p>
-    <h1>抽奖系统</h1>
+    <h1>实用工具</h1>
     <div class="rule"></div>
-    <p class="lead">请选择要使用的抽奖版本</p>
+    <p class="lead">请选择要使用的工具</p>
 
     <div class="entries">
       <a class="entry" href="classic/index.html">
@@ -150,13 +160,25 @@
       <a class="entry" href="yaohua2001/index.html">
         <span class="badge">新版</span>
         <span class="num">02</span>
-        <h2>大屏批量抽奖系统</h2>
-        <p>晚会、活动会议现场批量开奖，启动/暂停自由控制，可设奖项等级与人数，支持逐位或并排展示。</p>
+        <h2>大屏批量抽奖</h2>
+        <p>晚会、活动现场批量开奖，启动/暂停自由控制，可设奖项等级与人数，支持逐位或并排展示。</p>
         <span class="go">进入抽奖<i></i></span>
       </a>
+
+      <!-- 03 课堂游戏：右上角 GAME 角标，卡片内「进入游戏 / 图解手册」两个入口；以后新增游戏复制这张卡片即可 -->
+      <div class="entry">
+        <span class="badge tag-game">GAME</span>
+        <span class="num">03</span>
+        <h2>星穹对决</h2>
+        <p>同屏多人课堂答题游戏：三人竞速、团队车轮战、五子棋……答对题攒能量放大招，内置六科题库，也能导入自己的 Excel 题库。</p>
+        <div class="actions">
+          <a class="go" href="starduel/index.html">进入游戏<i></i></a>
+          <a class="go go-sub" href="starduel/guide.html">图解手册<i></i></a>
+        </div>
+      </div>
     </div>
 
-    <p class="hint">也可按 <kbd>1</kbd> / <kbd>2</kbd> 快速进入</p>
+    <p class="hint">也可按 <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> 快速进入</p>
   </div>
 
   <a class="soft-entry" href="software/index.html" title="一些小软件，随手分享">
@@ -168,6 +190,7 @@
     if (e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
     if (e.key === '1') location.href = 'classic/index.html';
     if (e.key === '2') location.href = 'yaohua2001/index.html';
+    if (e.key === '3') location.href = 'starduel/index.html';
   });
 </script>
 </body>

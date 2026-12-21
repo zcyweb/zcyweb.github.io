@@ -1,19 +1,33 @@
-# 达州市耀华中学 · 抽奖系统入口
+# 达州市耀华中学 · 实用工具
 
-`zcyweb.github.io` 首页是版本选择页，两个按钮分别进入：
+`zcyweb.github.io` 首页是单页入口：页头「达州市耀华中学 / 实用工具」，下方三张卡片并排（不再有「抽奖系统」标题，也不做左右/上下分区）：
 
-- **01 学生自助抽奖** → `/classic/`：学生自己点击抽奖，可设奖品数量与概率，适合班级随机抽奖。
-- **02 大屏批量抽奖系统** → `/yaohua2001/`：晚会/活动会议现场批量开奖，可设奖项等级与人数，支持逐位或并排展示。
+- **01 学生自助抽奖** → `/classic/`：学生自己点击抽奖，可设奖品数量与概率。
+- **02 大屏批量抽奖** → `/yaohua2001/`：活动/晚会现场批量开奖，可设奖项等级与人数；右上角角标「新版」。
+- **03 星穹对决**（课堂答题游戏，右上角角标「GAME」，卡片内直接有「进入游戏」和「图解手册」两个入口）→ `/starduel/`、`/starduel/guide.html`。
+- 右下角「软件分享」入口保留 → `/software/`（相机 FTP 助手等小工具）。
 
-首页右下角另有一个不显眼的「软件分享」入口 → `/software/`：自己写的小工具列表（目前有「相机 FTP 助手」），详情页带下载与截图。下载包放在 `software/downloads/`。
-
-三个部分都是静态文件，不需要构建。目录结构：
+所有文件都是复制到本仓库里的静态文件，不依赖上游仓库在线与否；对方仓库删了也不影响本页。
 
 ```
-index.html          入口页（两个按钮 + 右下角软件分享入口）
+index.html          入口页（三张卡片 + 右下角软件分享）
 classic/            学生自助抽奖（气泡舞台，浅色/深色双主题）
 yaohua2001/         大屏批量抽奖（星环版，单文件网页，logo 已内嵌）
+starduel/           星穹对决（游戏本体 index.html + 教师手册 guide.html + VERSION + README）
 software/           软件分享（列表 + 详情 + 截图素材 + 下载包）
+scripts/            sync-starduel.sh：手动同步上游星穹对决
+scripts/github-workflow-sync-starduel.yml：GitHub Actions 每周自动同步模板
 ```
 
-键盘 `1` / `2` 也可以快速进入。
+## 以后怎么加东西
+
+- 在 `index.html` 的 `.entries` 里复制一张 `.entry` 卡片，编号顺延；纯跳转卡片用 `<a class="entry" href="...">`，多个入口的用 `<div class="entry">` + `.actions` 里的多个 `<a class="go">`；角标用 `<span class="badge">`（游戏卡用 `badge tag-game` 显示 GAME）。
+- 底部 script 里给新卡片加一个数字快捷键。
+- 现有快捷键：`1` 学生自助抽奖、`2` 大屏批量抽奖、`3` 星穹对决。
+
+## 星穹对决的更新
+
+来源：<https://github.com/HiJiQiMao/star-duel-classroom>（当前 5.6.0 / c34caf9）
+
+- 手动：`scripts/sync-starduel.sh`（下载慢时走本机 Clash 代理 `127.0.0.1:7897`），对比后提交推送。
+- 自动（可选）：把 `scripts/github-workflow-sync-starduel.yml` 通过 GitHub 网页上传到本仓库 `.github/workflows/sync-starduel.yml`，之后每周一自动比对并同步（当前 PAT 没有 workflow 权限，无法由命令行代传）。

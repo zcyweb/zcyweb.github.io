@@ -1,0 +1,37 @@
+name: 同步星穹对决
+
+on:
+  schedule:
+    - cron: '23 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 拉取上游并比对
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/HiJiQiMao/star-duel-classroom.git upstream
+          NEW="$(node -p 'require("./upstream/package.json").version')"
+          COMMIT="$(git -C upstream rev-parse --short HEAD)"
+          cp upstream/index.html starduel/index.html
+          GUIDE="$(ls upstream/00-星穹对决-NOVA-*.html | head -1)"
+          cp "$GUIDE" starduel/guide.html
+
+          if git diff --quiet -- starduel/index.html starduel/guide.html; then
+            echo "星穹对决已是最新（$NEW，上游 $COMMIT），无需更新"
+            exit 0
+          fi
+
+          printf '%s\n%s\n' "$NEW" "$COMMIT" > starduel/VERSION
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add starduel/index.html starduel/guide.html starduel/VERSION
+          git commit -m "同步星穹对决 $NEW（上游 $COMMIT）"
+          git push
