@@ -25,6 +25,11 @@ STARDUEL="$ROOT/starduel"
 
 cp "$TMP/upstream/index.html" "$TMP/index.new.html"
 GUIDE="$(ls "$TMP"/upstream/00-星穹对决-NOVA-*.html | head -1)"
+# 7.0 起上游把 00-…教师图解手册.html 改成了 867 字节的跳转页（指向 ./使用手册.html），
+# 真正自包含的单文件手册是同目录的 使用手册.html，这里自动识别并改用它
+if [ "$(wc -c < "$GUIDE" | tr -d '[:space:]')" -lt 2048 ] && [ -f "$TMP/upstream/使用手册.html" ]; then
+  GUIDE="$TMP/upstream/使用手册.html"
+fi
 cp "$GUIDE" "$TMP/guide.new.html"
 
 if cmp -s "$TMP/index.new.html" "$STARDUEL/index.html" && cmp -s "$TMP/guide.new.html" "$STARDUEL/guide.html"; then

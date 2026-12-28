@@ -4,7 +4,7 @@
 
 - **01 学生自助抽奖** → `/classic/`：学生自己点击抽奖，可设奖品数量与概率。
 - **02 大屏批量抽奖** → `/yaohua2001/`：活动/晚会现场批量开奖，可设奖项等级与人数；右上角角标「新版」。
-- **03 星穹对决**（课堂答题游戏，右上角角标「GAME」）：**点卡片任意位置**进入游戏 `/starduel/`；卡片底部两个入口：「图解手册」→ `/starduel/guide.html`、「下载到本地」→ `/starduel/downloads/StarDuel-Offline.zip`（约 42 MB 离线包，解压后双击 HTML 直接玩，无需联网）。
+- **03 星穹对决**（课堂答题游戏，右上角角标「GAME」）：**点卡片任意位置**进入游戏 `/starduel/`；卡片底部两个入口：「图解手册」→ `/starduel/guide.html`、「下载到本地」→ `/starduel/downloads/StarDuel-Offline.zip`（约 73 MB 离线包，解压后双击 HTML 直接玩，无需联网）。
 - **04 山海斗场**（课堂答题游戏合集「山海斗场 · 封神攻城」，右上角角标「GAME」）：**点卡片任意位置**进入游戏大厅 `/shanhai/`；卡片底部两个入口：「玩法说明」→ `/shanhai/guide.html`、「下载到本地」→ `/shanhai/downloads/Shanhai-Arena-Offline.zip`（约 47 MB 离线包，解压后双击 `index.html` 直接玩，无需联网）。
 - 右下角「软件分享」入口保留 → `/software/`（相机 FTP 助手等小工具）。
 
